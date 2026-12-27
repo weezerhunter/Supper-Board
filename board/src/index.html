@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{color-scheme:light}body{margin:0}[hidden]{display:none!important}</style>
+<title>Supper Board</title>
+<meta name="claude:search" content="A shared household kitchen board. It shows a queue of meals ready to cook, with recipes, a step-by-step cook mode with timers, thaw reminders, leftovers, ratings, a grocery list and staples, plus a home view with calendar, to-dos and weather. Also called a meal planner or dinner board.">
+<style>
+/* Shared pieces: buttons, lists, the meal sheet. board.css loads last and sets the look. */
+:root{
+  --bg:#FBF4EA; --surface:#FFFCF6; --sunk:#F2E7D7; --ink:#2C1D15; --muted:#7A6354; --line:#E9D9C6;
+  --basil:#B5322A; --basil-soft:#FBE4D9; --on-basil:#FFF8F0;
+  --ice:#3A7194; --ice-soft:#E2EDF3;
+  --honey:#A47604; --honey-soft:#FCEEC2; --star-off:#D6BFA0;
+  --danger:#A8382C;
+  --f-display:"Bricolage Grotesque","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --f-body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:14px; --nav-h:64px; color-scheme:light;
+}
+html,body{background:var(--bg)}
+body{color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--basil);outline-offset:2px;border-radius:6px}
+.wrap{max-width:560px;margin:0 auto;padding-inline:16px;padding-block:20px calc(var(--nav-h) + 32px + env(safe-area-inset-bottom,0px))}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+h1{font-size:2rem;font-weight:800;line-height:1.05}
+h2{font-size:1.15rem;font-weight:700}
+.eyebrow{font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.muted{color:var(--muted)}
+.stack{display:flex;flex-direction:column;gap:12px}
+.section{display:flex;flex-direction:column;gap:10px;margin-top:28px}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.view[hidden]{display:none!important}
+.checks{height:8px;border-radius:2px;margin-bottom:16px;background:repeating-conic-gradient(var(--basil) 0 25%,var(--surface) 0 50%) 0 0/8px 8px;opacity:.9}
+.topline{position:relative;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px}
+.planrange{font-size:.8rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.chip.cook{background:var(--basil);color:var(--on-basil)}
+.chip.leftovers{background:var(--sunk);color:var(--muted)}
+.chip.flex{background:transparent;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.chip.ice{background:var(--ice-soft);color:var(--ice)}
+
+/* thaw banner */
+.thaw{display:flex;gap:12px;align-items:flex-start;background:var(--ice-soft);color:var(--ink);border-radius:var(--r);padding:14px 16px}
+.thaw .ico{flex:none;width:28px;height:28px;color:var(--ice)}
+.thaw .body{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.thaw strong{color:var(--ice)}
+.thaw.late{background:var(--honey-soft)}
+.thaw.late .ico,.thaw.late strong{color:var(--honey)}
+
+/* buttons */
+.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;background:var(--basil);color:var(--on-basil);min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.small{min-height:36px;padding:6px 12px;font-size:.9rem}
+.btn.ice{background:var(--ice);color:var(--surface)}
+.iconbtn{border:0;background:transparent;color:var(--muted);width:36px;height:36px;border-radius:8px;display:inline-grid;place-items:center;flex:none}
+.iconbtn:hover{background:var(--sunk);color:var(--ink)}
+
+/* add form */
+.addform{display:flex;gap:8px}
+.addform input{flex:1;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:44px}
+.addform input::placeholder{color:var(--muted)}
+
+/* stars */
+.stars{display:inline-flex;gap:2px}
+.star{border:0;background:transparent;padding:4px;width:36px;height:36px;display:grid;place-items:center;color:var(--star-off)}
+.star.on{color:var(--honey)}
+.star svg{width:24px;height:24px}
+.stars.mini .star{width:auto;height:auto;padding:0}
+.stars.mini .star svg{width:14px;height:14px}
+.rate{background:var(--honey-soft);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.rate b{font-family:var(--f-display);font-size:1.05rem}
+
+/* lists */
+.list{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.list li{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-top:1px solid var(--line);min-height:52px}
+.list li:first-child{border-top:0}
+.list .txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.list .tag{font-size:.72rem;color:var(--muted);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.empty{padding:14px;color:var(--muted);font-size:.95rem;background:var(--surface);border:1px dashed var(--line);border-radius:var(--r)}
+.seg{display:inline-flex;background:var(--sunk);border-radius:9px;padding:2px;flex:none}
+.seg button{border:0;background:transparent;border-radius:7px;padding:6px 10px;font-size:.85rem;font-weight:700;color:var(--muted);min-height:34px}
+.seg button.on.have{background:var(--surface);color:var(--basil);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.seg button.on.low{background:var(--honey);color:var(--surface)}
+.count{font-family:var(--f-display);font-weight:700;color:var(--basil);font-variant-numeric:tabular-nums}
+.guide{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;color:var(--muted);font-size:.95rem}
+.guide p{margin:0}
+.notice{background:var(--honey-soft);border-radius:var(--r);padding:14px 16px;font-size:.95rem}
+
+/* rating rows */
+.rrow{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);width:100%;text-align:left;background:transparent;border-left:0;border-right:0;border-bottom:0}
+.rrow:first-child{border-top:0}
+.rrow .t{font-weight:700}
+.rrow .n{grid-column:1/-1;font-size:.88rem;color:var(--muted)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(8,14,10,.45);z-index:30}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:88%;overflow-y:auto;background:var(--surface);border-radius:20px 20px 0 0;padding:8px 16px calc(24px + env(safe-area-inset-bottom,0px));max-width:560px;margin:0 auto;box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
+.sheet .head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sheet .meal-title{font-family:var(--f-display);font-size:1.5rem;font-weight:700;line-height:1.1;margin-top:6px}
+.sheet p{margin:0}
+.swaplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.swaplist button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 10px;text-align:left;font-size:.88rem;min-height:44px}
+.swaplist button b{display:block;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.notes li{display:flex;gap:8px;align-items:flex-start;background:var(--bg);border-radius:10px;padding:8px 6px 8px 12px}
+.notes .txt{flex:1;min-width:0;overflow-wrap:anywhere}
+.notes time{display:block;font-size:.75rem;color:var(--muted)}
+.recipe{display:flex;flex-direction:column;gap:10px;margin-top:24px}
+.rfacts{display:flex;flex-wrap:wrap;gap:8px}
+.fact{background:var(--sunk);border-radius:8px;padding:4px 10px;font-size:.85rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ing,.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ing li button{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;padding:9px 2px;width:100%;cursor:pointer;border-top:1px solid var(--line)}
+.ing li:first-child button{border-top:0}
+.box{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line);margin-top:1px;display:grid;place-items:center;font-size:.8rem;font-weight:800}
+.ing .on .box{background:var(--basil);border-color:var(--basil);color:var(--on-basil)}
+.ing .on .lbl{color:var(--muted);text-decoration:line-through}
+.steps{gap:4px}
+.steps li button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:30px 1fr;gap:10px;cursor:pointer;width:100%;padding:8px 2px;font-size:1.02rem;line-height:1.5}
+.steps .num{font-family:var(--f-display);font-weight:800;color:var(--basil);font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.steps .on{opacity:.4}
+.tip{font-size:.92rem;color:var(--muted);background:var(--bg);border-radius:10px;padding:10px 12px;margin:0}
+.ing li button:focus-visible,.steps li button:focus-visible{outline:2px solid var(--basil);outline-offset:2px}
+.status{background:var(--basil-soft);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.status.attn{background:var(--honey-soft)}
+.status b{font-family:var(--f-display);font-size:1.08rem}
+.status .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.chip.replace{background:var(--honey-soft);color:var(--honey)}
+.cycle{font-size:.88rem;color:var(--muted);margin:0;font-variant-numeric:tabular-nums}
+.gro{display:flex;flex-direction:column;gap:6px}
+.gro ul{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+.gro li{padding:9px 14px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.gro li:first-child{border-top:0}
+.status a{color:inherit;font-weight:700}
+.copybox{width:100%;min-height:160px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:10px 12px;font:inherit;font-size:.9rem}
+.push{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.push .lead{flex:1 1 100%;font-size:.92rem;color:var(--muted)}
+.day.gap .gaprow{display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:10px 14px;background:repeating-linear-gradient(135deg,transparent 0 8px,var(--sunk) 8px 9px)}
+.day.gap .t{color:var(--muted);font-style:italic;font-weight:400}
+.toast{display:flex;align-items:center;gap:14px}
+.toast[hidden]{display:none}
+.toast button{border:0;background:transparent;color:var(--bg);font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:4px 2px;min-height:32px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;font-size:.92rem;max-width:calc(100% - 32px);text-align:center}
+.cn{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.cn .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.cn b{font-family:var(--f-display);font-size:1.08rem}
+.cn p{margin:0;font-size:.92rem;color:var(--muted)}
+.cn .pending{color:var(--honey);font-weight:700}
+.seg.pick button{min-width:44px;min-height:40px;font-size:1rem;font-variant-numeric:tabular-nums}
+.seg.pick button.on{background:var(--basil);color:var(--on-basil);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+@media (prefers-reduced-motion:no-preference){
+  .sheet{animation:up .22s ease-out}
+  @keyframes up{from{transform:translateY(30px);opacity:.4}to{transform:none;opacity:1}}
+}
+</style>
+
+<style>
+/* Cook mode and timers: a full-screen, one-step-at-a-time kitchen view, and countdowns read from each step's own times.
+   Built on the board's tokens, so Diner, Supergraphic and Butterfly Garden all carry over. */
+.btn.withico{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.withico svg{width:20px;height:20px;flex:none}
+.cookcta{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cookcta .muted{font-size:.88rem}
+.recipe .section-head{align-items:center;flex-wrap:wrap}
+.rbtns{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+
+/* timer chips */
+.tms{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px 40px}
+.tmwrap{display:inline-flex;align-items:center;gap:2px}
+.tm{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:999px;padding:6px 14px 6px 10px;min-height:36px;background:var(--honey-soft);color:var(--ink);font-weight:700;font-size:.88rem;line-height:1.2;font-variant-numeric:tabular-nums;text-align:left}
+.tm svg{width:16px;height:16px;flex:none;color:var(--honey)}
+.tm.run{background:var(--ink);color:var(--bg)}
+.tm.paused{background:var(--sunk);color:var(--ink)}
+.tm.paused svg{color:var(--muted)}
+.tm.done{background:var(--basil);color:var(--on-basil)}
+.tm.run svg,.tm.done svg{color:currentColor}
+.tm .sub{font-weight:400;opacity:.8;font-size:.86em}
+.tm.big{min-height:58px;font-size:1.12rem;padding:10px 22px 10px 16px}
+.tm.big svg{width:22px;height:22px}
+.tmx{border:0;background:transparent;color:var(--muted);width:36px;height:36px;border-radius:999px;display:inline-grid;place-items:center;flex:none}
+.tmx:hover{background:var(--sunk);color:var(--ink)}
+.tm.big + .tmx{width:48px;height:48px}
+
+/* timer pills: the dock on the board, the tray in cook mode */
+.tpill{display:flex;align-items:center;gap:2px;background:var(--ink);color:var(--bg);border-radius:999px;padding:3px;box-shadow:0 6px 18px rgba(0,0,0,.18);min-width:0;max-width:100%}
+.tpill.paused{background:var(--sunk);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.tp-main{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0;flex:1;padding:6px 8px 6px 14px;border-radius:999px;min-height:38px}
+.tp-main:focus-visible{outline:2px solid var(--basil);outline-offset:2px}
+.tp-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem}
+.tp-t{font-family:var(--f-display);font-weight:700;font-size:1.08rem;font-variant-numeric:tabular-nums;flex:none;margin-left:auto}
+.tp-b{border:0;background:transparent;color:inherit;width:38px;height:38px;border-radius:999px;display:grid;place-items:center;flex:none;opacity:.85}
+.tp-b:hover{opacity:1;background:rgba(127,127,127,.2)}
+.tp-b svg{width:16px;height:16px}
+.dock{position:fixed;z-index:29;left:50%;transform:translateX(-50%);bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100% - 32px));display:flex;flex-direction:column;gap:6px}
+body.dock-on .toast{bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom,0px) + var(--dock-h,52px))}
+@media (min-width:960px){
+  .dock{left:auto;right:max(32px,env(safe-area-inset-right,0px));transform:none;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:380px}
+  body.dock-on .toast{bottom:calc(24px + env(safe-area-inset-bottom,0px) + var(--dock-h,52px))}
+}
+
+/* alarm */
+.alarm{position:fixed;z-index:60;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(520px,calc(100% - 32px));background:var(--basil);color:var(--on-basil);border-radius:var(--r);padding:16px 18px;box-shadow:0 14px 36px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:6px}
+.alarm .eyebrow{color:var(--on-basil);opacity:.85}
+.alarm b{font-family:var(--f-display);font-size:1.5rem;line-height:1.12}
+.alarm p{margin:0}
+.alarm .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.alarm .btn{background:var(--on-basil);color:var(--basil)}
+.alarm .btn.ghost{background:transparent;color:var(--on-basil);box-shadow:inset 0 0 0 1.5px var(--on-basil)}
+@media (prefers-reduced-motion:no-preference){
+  .alarm{animation:ringing 1.4s ease-in-out infinite}
+  @keyframes ringing{0%,24%,100%{transform:translateX(-50%)}6%{transform:translateX(calc(-50% - 5px)) rotate(-1deg)}12%{transform:translateX(calc(-50% + 5px)) rotate(1deg)}18%{transform:translateX(calc(-50% - 3px))}}
+}
+
+/* cook mode */
+body.cooking{overflow:hidden}
+body.cooking .toast{z-index:55;bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+.cookmode{position:fixed;inset:0;z-index:50;color:var(--ink);display:flex;flex-direction:column;
+  background:repeating-conic-gradient(var(--basil) 0 25%,var(--surface) 0 50%) 0 env(safe-area-inset-top,0px)/8px 8px repeat-x,var(--bg);
+  padding-top:calc(22px + env(safe-area-inset-top,0px));padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));overscroll-behavior:contain}
+.cookmode>*{width:100%;max-width:1120px;margin-inline:auto}
+.ck-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ck-head{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ck-title{font-family:var(--f-display);font-weight:700;font-size:1.12rem;line-height:1.15;text-wrap:balance}
+.ck-acts{display:flex;align-items:center;gap:6px;flex:none}
+.ck-acts .btn{min-height:44px}
+.ck-acts .btn[aria-pressed="true"],.ck-acts .btn[aria-expanded="true"]{background:var(--sunk);box-shadow:inset 0 0 0 1px var(--muted)}
+.ck-acts .iconbtn{width:44px;height:44px}
+.lbl-n{display:none}
+@media (min-width:560px){ .lbl-n{display:inline} }
+.ck-prog{display:flex;gap:4px;margin-top:10px}
+.ck-prog button{flex:1;border:0;background:transparent;padding:7px 0;min-width:0}
+.ck-prog button::before{content:"";display:block;height:6px;border-radius:3px;background:var(--line)}
+.ck-prog button.on::before{background:var(--basil);opacity:.45}
+.ck-prog button.cur::before{background:var(--basil)}
+.ck-presets{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.ck-presets .muted{font-size:.88rem;margin-right:4px}
+.ck-presets .tm{min-height:42px;padding-inline:16px}
+.ck-tray{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.ck-tray .tpill{flex:1 1 260px;box-shadow:none}
+.ck-body{flex:1;min-height:0;overflow-y:auto;display:flex;gap:48px;padding-block:20px;-webkit-overflow-scrolling:touch}
+.ck-main{flex:1;min-width:0;margin-block:auto;display:flex;flex-direction:column;gap:18px}
+.ck-num{font-family:var(--f-display);font-weight:800;color:var(--basil);font-size:clamp(3.2rem,2.2rem + 5vw,6rem);line-height:.9;font-variant-numeric:tabular-nums}
+.ck-text{margin:0;font-size:clamp(1.4rem,1.05rem + 2vw,2.4rem);line-height:1.42;max-width:32ch;text-wrap:pretty}
+.ck-text mark.dur{background:var(--honey-soft);color:inherit;border-radius:6px;padding:0 .15em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ck-tms{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ck-h{font-size:clamp(1.7rem,1.3rem + 2vw,2.7rem);font-weight:700;line-height:1.05}
+.ck-h.big{font-size:clamp(2.3rem,1.7rem + 3vw,3.8rem)}
+.ck-main .ing{max-width:640px}
+.cookmode .ing li button{font-size:1.14rem;padding:12px 2px;line-height:1.35}
+.cookmode .ing .box{width:26px;height:26px}
+.cookmode .tip{max-width:60ch;font-size:1rem}
+.ck-side{display:none}
+.ck-foot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px}
+.ck-foot .btn{min-height:64px;font-size:1.15rem;border-radius:14px}
+.ck-foot .btn:disabled{opacity:.4;cursor:default}
+@media (min-width:960px){
+  .cookmode{padding-top:calc(28px + env(safe-area-inset-top,0px));padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  #cookIngBtn{display:none}
+  .ck-side{display:flex;flex-direction:column;gap:6px;flex:none;width:min(360px,34%);margin-block:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+  .ck-side .ing li button{font-size:1.02rem;padding:9px 2px}
+  .ck-side .ing .box{width:22px;height:22px}
+  .ck-foot{max-width:720px}
+}
+</style>
+
+<style>
+/* Kitchen + Home: a two-way switch above the title, a glance strip under it, and the Home view
+   (shared calendar, shared to-dos, weather, and an optional one-tap reorder button).
+   Built only from the board's tokens, so every look carries over. */
+.home-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.home-grid>.hcol{min-width:0;display:flex;flex-direction:column}
+.home-grid>.hcol>:first-child{margin-top:0}
+.home-grid>.hcol+.hcol>:first-child{margin-top:28px}
+@media (min-width:960px){
+  .home-grid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.95fr);gap:28px;align-items:start}
+  .home-grid>.hcol+.hcol>:first-child{margin-top:0}
+  .view#v-home{max-width:none}
+}
+
+/* calendar */
+.cal{display:flex;flex-direction:column;gap:14px}
+.calday{display:flex;flex-direction:column;gap:6px}
+.calday .dh{display:flex;align-items:baseline;gap:8px}
+.calday .dh b{font-family:var(--f-display);font-size:1.02rem}
+.calday.is-today .dh b{color:var(--basil)}
+.evs{list-style:none;margin:0;padding:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.ev{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;padding:10px 14px;border-top:1px solid var(--line);align-items:start}
+.ev:first-child{border-top:0}
+.ev .when{font-size:.85rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;padding-top:1px}
+.ev .what{min-width:0;display:flex;flex-direction:column;gap:2px}
+.ev .t{font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.ev .loc{font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.ev.pending .t{color:var(--muted)}
+.ev.past{opacity:.55}
+.calnote{font-size:.85rem;color:var(--muted);margin:0}
+.addev{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.addev input{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 10px;min-height:44px;color:var(--ink)}
+.addev #evTitle{grid-column:1/-1}
+.addev .btn{white-space:nowrap}
+
+/* to-dos */
+.todo li{gap:6px;padding-left:6px}
+.chk{flex:none;border:0;background:transparent;width:40px;height:40px;display:grid;place-items:center;border-radius:10px}
+.chk .box{margin:0}
+.todo .done .box{background:var(--basil);border-color:var(--basil);color:var(--on-basil)}
+.todo .done .tt{color:var(--muted);text-decoration:line-through}
+.todo .tt{display:block}
+.todo .meta{display:block;font-size:.8rem;color:var(--muted);margin-top:2px}
+.todo .due{color:var(--ice);font-weight:700}
+.todo .due.late{color:var(--danger)}
+.todoform{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+.todoform input{min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px 12px;min-height:44px;color:var(--ink)}
+.todoform #todoText{grid-column:1/-1}
+.todoform #todoDue{width:auto}
+.linkbtn{border:0;background:transparent;color:var(--muted);font-weight:700;font-size:.88rem;padding:6px 2px;align-self:flex-start;text-decoration:underline;text-underline-offset:3px}
+
+/* weather */
+.wxc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.wxc .top{display:flex;align-items:center;gap:14px}
+.wxc .big{font-family:var(--f-display);font-size:3rem;font-weight:800;line-height:.9;font-variant-numeric:tabular-nums;color:var(--ink)}
+.wxc .icn{width:46px;height:46px;color:var(--ice);flex:none}
+.wxc .desc{display:flex;flex-direction:column;gap:2px;min-width:0}
+.wxc .desc b{font-family:var(--f-display);font-size:1.1rem}
+.wxc .desc span{font-size:.88rem;color:var(--muted)}
+.wxdays{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;border-top:1px solid var(--line);padding-top:10px}
+.wxd{display:flex;flex-direction:column;align-items:center;gap:3px;font-variant-numeric:tabular-nums;min-width:0}
+.wxd .dn{font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.wxd svg{width:22px;height:22px;color:var(--ice)}
+.wxd .hi{font-weight:700}
+.wxd .rn{font-size:.72rem;color:var(--ice);min-height:1em}
+.wxalert{background:var(--honey-soft);border-radius:10px;padding:8px 12px;font-size:.9rem}
+.stale{font-size:.8rem;color:var(--muted);margin:0}
+
+/* one-tap reorder */
+.job{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:10px}
+.job .head{display:flex;gap:12px;align-items:center}
+.job .pic{flex:none;width:44px;height:44px;border-radius:12px;background:var(--honey-soft);color:var(--honey);display:grid;place-items:center}
+.job .pic svg{width:26px;height:26px}
+.job .head b{font-family:var(--f-display);font-size:1.1rem;display:block}
+.job .head span{font-size:.88rem;color:var(--muted)}
+.job p{margin:0;font-size:.95rem}
+.job .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.job.ready{background:var(--honey-soft);border-color:transparent}
+.job.working{background:var(--ice-soft);border-color:transparent}
+.job.failed{background:var(--basil-soft);border-color:transparent}
+.job .confirm{background:var(--bg);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ice);margin-right:6px;vertical-align:1px}
+@media (prefers-reduced-motion:no-preference){ .pulse{animation:pulse 1.2s ease-in-out infinite} @keyframes pulse{50%{opacity:.25}} }
+</style>
+
+<style>
+:root{--gd-bf:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2248%22 height=%2240%22 viewBox=%220 0 48 40%22%3E%3Cpath d=%22M24 19C17 4 4 4 5 13C6 20 16 22 24 21Z%22 fill=%22%23EF6F9E%22/%3E%3Cpath d=%22M24 22C17 23 9 30 12 35C16 39 22 31 24 23Z%22 fill=%22%23F7B0CB%22/%3E%3Ccircle cx=%2211%22 cy=%2212%22 r=%222.2%22 fill=%22%23FFF4F8%22/%3E%3Ccircle cx=%2215%22 cy=%2230%22 r=%221.5%22 fill=%22%23FFF4F8%22/%3E%3Cg transform=%22translate(48 0) scale(-1 1)%22%3E%3Cpath d=%22M24 19C17 4 4 4 5 13C6 20 16 22 24 21Z%22 fill=%22%23EF6F9E%22/%3E%3Cpath d=%22M24 22C17 23 9 30 12 35C16 39 22 31 24 23Z%22 fill=%22%23F7B0CB%22/%3E%3Ccircle cx=%2211%22 cy=%2212%22 r=%222.2%22 fill=%22%23FFF4F8%22/%3E%3Ccircle cx=%2215%22 cy=%2230%22 r=%221.5%22 fill=%22%23FFF4F8%22/%3E%3C/g%3E%3Cellipse cx=%2224%22 cy=%2222%22 rx=%221.7%22 ry=%229%22 fill=%22%235A2E42%22/%3E%3Cpath d=%22M23.4 14Q21 7 17 5M24.6 14Q27 7 31 5%22 fill=%22none%22 stroke=%22%235A2E42%22 stroke-width=%221.1%22 stroke-linecap=%22round%22/%3E%3C/svg%3E");}
+</style>
+<link rel="stylesheet" href="board.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="date"><b id="todayLabel">Today</b><span id="todayMeta"></span></div>
+  <nav class="tabs" aria-label="Sections">
+    <button type="button" data-tab="today" aria-current="page">Dinner</button>
+    <button type="button" data-tab="plan">Next order<span class="dot" id="dotPlan" aria-label="Needs you" hidden>!</span></button>
+    <button type="button" data-tab="home">Home<span class="dot" id="dotHome" aria-label="Needs you" hidden>!</span></button>
+  </nav>
+  <div class="topend"><button type="button" class="fs" id="fsBtn" data-act="fullscreen" aria-pressed="false" aria-label="Full screen"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+</header>
+<main class="page">
+  <div id="dbNotice" class="notice" style="margin:20px" hidden>The board can't load in this view. Open this page in Claude while signed in to see and edit it.</div>
+
+  <section class="view" id="v-today"><div class="stage" id="stage"></div></section>
+
+  <section class="view" id="v-plan" hidden>
+    <div class="ohead" id="orderHead"></div>
+    <div class="cols" id="orderCols">
+      <div>
+        <div id="bandsDyn"></div>
+        <section class="side"><h2>Your extras</h2>
+          <div id="extrasDyn"></div>
+          <form class="addform js-add-grocery" autocomplete="off"><input type="text" placeholder="Add something" aria-label="Item to add to the next order"><button class="btn" type="submit">Add</button></form>
+        </section>
+      </div>
+      <section class="side" id="groDyn"></section>
+    </div>
+    <section class="lowwrap"><h2>Tap what's running low</h2><ul class="lows" id="lowDyn"></ul></section>
+    <div class="more">
+      <details><summary>Meal requests</summary><div class="in">
+        <form class="addform" id="ideaForm" autocomplete="off"><input id="addIdea" type="text" placeholder="More fish, nothing spicy" aria-label="Request for future meals"><button class="btn" type="submit">Add</button></form>
+        <div id="ideasDyn"></div></div></details>
+      <details><summary>Past meals and ratings</summary><div class="in" id="ratingsDyn"></div></details>
+      <details><summary>In the freezer</summary><div class="in">
+        <form class="addform" id="freezerForm" autocomplete="off"><input id="addFreezer" type="text" placeholder="Chicken thighs, about 2 lb" aria-label="Item added to the freezer"><button class="btn" type="submit">Add</button></form>
+        <div id="freezerDyn"></div></div></details>
+      <details><summary>Board settings</summary><div class="in">
+        <h3 style="margin:0 0 10px">New meals per order</h3><div id="perDyn"></div>
+        <h3 style="margin:26px 0 10px">Colors on this device</h3>
+        <div class="picks" role="group" aria-label="Board colors">
+          <button type="button" data-look-pick="kitchen" aria-pressed="true"><i style="--a:#F2C14E;--b:#12352F" aria-hidden="true"></i>Kitchen</button>
+          <button type="button" data-look-pick="garden" aria-pressed="false"><i style="--a:#F9B4CC;--b:#5A1238" aria-hidden="true"></i>Butterfly Garden</button>
+        </div>
+        <h3 style="margin:26px 0 10px">How Claude plans meals</h3><div id="guideDyn"></div></div></details>
+    </div>
+    <div class="bar" id="orderBar" hidden></div>
+  </section>
+
+  <section class="view" id="v-home" hidden><div class="wrap"><h1>Home</h1>
+    <div class="home-grid">
+      <div class="hcol">
+        <div class="section" id="calWrap">
+          <div class="section-head"><h2>Coming up</h2><span class="muted" style="font-size:.85rem" id="calMeta"></span></div>
+          <div id="calDyn"><div class="empty">Loading the shared calendar…</div></div>
+          <form class="addev" id="evForm" autocomplete="off">
+            <input id="evTitle" type="text" placeholder="Add to the calendar, e.g. dentist" aria-label="Event title">
+            <input id="evDate" type="date" aria-label="Date">
+            <input id="evTime" type="time" aria-label="Time (leave empty for all day)">
+            <button class="btn" type="submit" style="grid-column:1/-1">Add to calendar</button>
+          </form>
+        </div>
+      </div>
+      <div class="hcol">
+        <div class="section" id="todoWrap">
+          <div class="section-head"><h2>To-do</h2><span class="count" id="todoCount"></span></div>
+          <form class="todoform" id="todoForm" autocomplete="off">
+            <input id="todoText" type="text" placeholder="e.g. change the AC filter" aria-label="New to-do">
+            <input id="todoDue" type="date" aria-label="Due date (optional)">
+            <button class="btn" type="submit">Add</button>
+          </form>
+          <div id="todoDyn"><div class="empty">Loading the to-do list…</div></div>
+          <button type="button" class="linkbtn" id="todoDoneBtn" data-act="todoShowDone" hidden></button>
+        </div>
+      </div>
+      <div class="hcol">
+        <div class="section"><div class="section-head"><h2>Weather</h2><span class="muted" style="font-size:.85rem" id="wxPlace"></span></div><div id="wxDyn"><div class="empty">Weather shows up here once it's synced.</div></div></div>
+        <div class="section" id="reorderWrap" hidden><div class="section-head"><h2 id="reorderHead"></h2></div><div id="reorderDyn"></div></div>
+      </div>
+    </div>
+  </div></section>
+</main>
+<script>
+/* Colors: Kitchen (default) or Butterfly Garden, remembered per device. */
+(function(){
+  var KEY = "supperboard-look", root = document.documentElement;
+  function apply(v){
+    if(v === "garden") root.setAttribute("data-look", "garden"); else { root.removeAttribute("data-look"); v = "kitchen"; }
+    document.querySelectorAll("[data-look-pick]").forEach(function(b){ b.setAttribute("aria-pressed", String(b.getAttribute("data-look-pick") === v)); });
+  }
+  var v = null; try{ v = localStorage.getItem(KEY); }catch(e){}
+  apply(v);
+  document.addEventListener("click", function(e){
+    var b = e.target.closest("[data-look-pick]"); if(!b) return;
+    var nv = b.getAttribute("data-look-pick"); apply(nv);
+    try{ localStorage.setItem(KEY, nv); }catch(err){}
+  });
+})();
+</script>
+
+<div class="scrim" id="scrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="grab"></div>
+  <div id="sheetDyn"></div>
+  <div class="section">
+    <div class="section-head"><h2>Notes</h2></div>
+    <ul class="notes" id="sheetNotes"></ul>
+    <form class="addform" id="noteForm" autocomplete="off">
+      <input id="noteInput" type="text" placeholder="e.g. try with angel hair next time" aria-label="Note about this meal">
+      <button class="btn" type="submit">Save</button>
+    </form>
+  </div>
+  <div class="section" id="replaceWrap" hidden>
+    <div class="section-head"><h2>Not feeling this one?</h2></div>
+    <p class="muted" style="font-size:.92rem;margin:0">A note above about what you'd rather have helps.</p>
+    <div id="replaceBtn"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="scrim" id="copyScrim" hidden></div>
+<div class="sheet" id="copySheet" role="dialog" aria-modal="true" aria-labelledby="copyTitle" hidden>
+  <div class="grab"></div>
+  <div class="head" style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><h2 id="copyTitle">Copy the order list</h2><button type="button" class="iconbtn" data-act="closeCopy" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <p class="muted" style="font-size:.92rem;margin:8px 0">This device didn't allow automatic copying. The list is selected below; use your device's Copy, then paste it wherever you need it.</p>
+  <textarea id="copyBox" class="copybox" readonly aria-label="Order list"></textarea>
+</div>
+
+<div class="cookmode" id="cook" role="dialog" aria-modal="true" aria-labelledby="cookTitle" hidden>
+  <div class="ck-top">
+    <div class="ck-head"><span class="eyebrow" id="cookPos"></span><div class="ck-title" id="cookTitle"></div></div>
+    <div class="ck-acts">
+      <button type="button" class="btn small ghost withico" id="cookIngBtn" data-act="cookIng" aria-pressed="false" aria-label="Ingredients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.5" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="17.5" r="1.3" fill="currentColor" stroke="none"/></svg><span class="lbl-n">Ingredients</span></button>
+      <button type="button" class="btn small ghost withico" id="cookTimerBtn" data-act="cookPresets" aria-expanded="false" aria-label="Quick timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.5 2M10 3h4"/></svg><span class="lbl-n">Timer</span></button>
+      <button type="button" class="iconbtn" data-act="cookExit" aria-label="Exit cook mode"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+  </div>
+  <div class="ck-prog" id="cookProg"></div>
+  <div class="ck-presets" id="cookPresets" hidden></div>
+  <div class="ck-tray" id="cookTray" hidden></div>
+  <div class="ck-body" id="cookBody">
+    <div class="ck-main" id="cookMain"></div>
+    <aside class="ck-side" id="cookSide" aria-label="Ingredients" hidden></aside>
+  </div>
+  <div class="ck-foot">
+    <button type="button" class="btn ghost" id="cookPrevBtn" data-act="cookPrev">Back</button>
+    <button type="button" class="btn" id="cookNextBtn" data-act="cookNext">Next</button>
+  </div>
+</div>
+<div class="dock" id="dock" hidden></div>
+<div class="alarm" id="alarm" role="alert" hidden></div>
+
+<script>
+/* Your settings. Everything here is optional: leave a value blank and that piece stays hidden or uses a plain default. */
+window.SB_CONFIG = {
+  agent: "your shopping agent",   // who builds the cart, e.g. "Muse"
+  store: "Walmart",               // store named in the copied grocery list
+  calendarId: "",                 // Google Calendar id of your shared household calendar
+  reorder: null                   // one-tap reorder button, see guides/home-screen.md. Example:
+  // {heading:"Dog food", item:"Our usual kibble, 26 lb", shop:"Pet store", triggerId:"trig_..."}
+};
+</script>
+<script src="queue.js"></script>
+<script src="ask.js"></script>
+<script>
+(function(){
+  const CFG = window.SB_CONFIG || {};
+  const S = {meals:[],draft:[],history:[],notes:[],grocery:[],staples:[],freezer:[],ideas:[],plan:null,dplan:null,loaded:{}};
+  const checked = new Set(); let wakeLock = null;
+  let db = null, dbState = "pending", readOnly = false, tab = "today", openId = null;
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2,"0");
+  const keyOf = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const dateOf = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y,m-1,d); };
+  const addDays = (k,n) => { const d = dateOf(k); d.setDate(d.getDate()+n); return keyOf(d); };
+  const fmt = (k,o) => dateOf(k).toLocaleDateString("en-US",o);
+  const today = () => keyOf(new Date());
+  const esc = s => String(s ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const STAR = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 3.2 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.2l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
+  const SNOW = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></svg>';
+  const X = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  const byDate = (a,b)=>a.date<b.date?-1:a.date>b.date?1:0;
+  const findMeal = id => S.meals.find(x=>x.id===id) || S.draft.find(x=>x.id===id) || S.history.find(x=>x.id===id);
+  const mref = m => db.doc((m._col||"meals")+"/"+m.id);
+  const status = () => (S.plan && S.plan.status) || "active";
+  const short = k => fmt(k,{weekday:"short",month:"short",day:"numeric"});
+  const notesFor = id => S.notes.filter(n=>n.meal===id).sort((a,b)=>(a.at||"")<(b.at||"")?-1:1);
+  function starsHtml(m, mini){
+    const r = m.rating||0; let h = '<span class="stars'+(mini?' mini':'')+'"'+(mini?' aria-label="'+(r?r+' of 5 stars':'Not rated')+'"':' role="group" aria-label="Rate this meal"')+'>';
+    for(let i=1;i<=5;i++){
+      h += mini ? '<span class="star'+(i<=r?' on':'')+'">'+STAR+'</span>'
+                : '<button type="button" class="star'+(i<=r?' on':'')+'" data-act="rate" data-id="'+esc(m.id)+'" data-v="'+i+'" aria-label="'+i+' star'+(i>1?'s':'')+'" aria-pressed="'+(i===r)+'">'+STAR+'</button>';
+    }
+    return h+'</span>';
+  }
+  function nextOrder(){
+    const adds = S.grocery.slice().sort((a,b)=>(a.at||"")<(b.at||"")?-1:1).map(g=>({kind:"add",id:g.id,text:g.text}));
+    const low = S.staples.filter(s=>s.status==="low").map(s=>({kind:"low",id:s.id,text:s.name}));
+    return adds.concat(low);
+  }
+
+  function renderFeedback(){
+    if(dbState==="none"){ ["ideasDyn","ratingsDyn"].forEach(i=>$(i).innerHTML=""); $("guideDyn").innerHTML=""; return; }
+    if(dbState==="pending") return;
+    const ideas = S.ideas.slice().sort((a,b)=>(a.at||"")<(b.at||"")?1:-1);
+    $("ideasDyn").innerHTML = ideas.length
+      ? '<ul class="list">'+ideas.map(i=>'<li><span class="txt">'+esc(i.text)+'</span><button type="button" class="iconbtn" data-act="delIdea" data-id="'+esc(i.id)+'" aria-label="Remove request">'+X+'</button></li>').join("")+'</ul>'
+      : '<div class="empty">No requests yet.</div>';
+    const cooks = S.meals.concat(S.draft, S.history).filter(m=>m.kind==="cook" && m.date<=today() && (m.rating || !m.unrecorded)).sort(byDate).reverse();
+    $("ratingsDyn").innerHTML = cooks.length
+      ? '<div class="list" style="overflow:hidden">'+cooks.map(m=>{ const ns = notesFor(m.id);
+          return '<button type="button" class="rrow" data-act="open" data-id="'+esc(m.id)+'"><span class="t">'+esc(m.title)+'</span>'+(m.rating?starsHtml(m,true):'<span class="muted" style="font-size:.85rem">Rate it</span>')+
+          '<span class="n">'+fmt(m.date,{weekday:"short",month:"short",day:"numeric"})+(ns.length?' · “'+esc(ns[ns.length-1].text)+'”':'')+'</span></button>'; }).join("")+'</div>'
+      : '<div class="empty">Ratings show up here after each cook night.</div>';
+    $("guideDyn").innerHTML = S.plan && S.plan.guidelines ? '<p>'+esc(S.plan.guidelines)+'</p>' : '<p>No guidelines saved yet.</p>';
+  }
+
+  function orderText(){
+    const d = S.dplan || {};
+    if(d.orderText) return d.orderText;
+    const pickup = (S.plan && S.plan.pickup) || d.pickup || "Sunday afternoon";
+    const lines = ["Please fill a "+CFG.store+" delivery cart for "+pickup+" with these items, and wait for my OK before placing the order:",""];
+    (d.groceries||[]).forEach(g=>{ lines.push(g.section||"Groceries"); (g.items||[]).forEach(i=>lines.push("- "+i)); lines.push(""); });
+    const extra = nextOrder();
+    if(extra.length){ lines.push("Also add"); extra.forEach(i=>lines.push("- "+i.text)); lines.push(""); }
+    return lines.join("\n").trim();
+  }
+  function copyOrder(){
+    const text = orderText();
+    if(!text || text.split("\n").length<3){ toast("There's no order list yet. It appears once new meals are suggested."); return; }
+    const fallback = ()=>{ $("copyBox").value = text; $("copyScrim").hidden = false; $("copySheet").hidden = false; setTimeout(()=>{ $("copyBox").focus(); $("copyBox").select(); },50); };
+    try{
+      navigator.clipboard.writeText(text).then(()=>toast("List copied. Paste it to "+CFG.agent+"."), fallback);
+    }catch(e){ fallback(); }
+  }
+
+  function recipeHtml(m){
+    const r = m.recipe; if(!r) return "";
+    const fx = [r.serves?"Serves "+r.serves:"", r.time||"", r.oven?"Oven "+r.oven:""].filter(Boolean);
+    let h = '<div class="recipe"><div class="section-head"><h2>Recipe</h2><div class="rbtns"><button type="button" class="btn small withico" data-act="cook" data-id="'+esc(m.id)+'">'+ICON.pot+'Cook mode</button><button type="button" class="btn small ghost" data-act="awake" aria-pressed="'+(!!wakeLock)+'">'+(wakeLock?"Screen stays on":"Keep screen on")+'</button></div></div>';
+    if(fx.length) h += '<div class="rfacts">'+fx.map(f=>'<span class="fact">'+esc(f)+'</span>').join("")+'</div>';
+    h += '<span class="eyebrow">Ingredients</span><ul class="ing">'+(r.ingredients||[]).map((x,i)=>{ const k = m.id+":i"+i, on = checked.has(k);
+      return '<li><button type="button" data-act="tick" data-k="'+esc(k)+'" aria-pressed="'+on+'" class="'+(on?"on":"")+'"><span class="box" aria-hidden="true">'+(on?"✓":"")+'</span><span class="lbl">'+esc(x)+'</span></button></li>'; }).join("")+'</ul>';
+    h += '<span class="eyebrow" style="margin-top:8px">Steps</span><ol class="steps">'+(r.steps||[]).map((x0,i)=>{ const x = stepText(x0), k = m.id+":s"+i, on = checked.has(k), ds = durations(x);
+      return '<li><button type="button" data-act="tick" data-k="'+esc(k)+'" aria-pressed="'+on+'" class="'+(on?"on":"")+'"><span class="num">'+(i+1)+'</span><span>'+esc(x)+'</span></button>'+
+        (ds.length ? '<div class="tms">'+ds.map((d,j)=>chipHtml(m,i,j,d,false)).join("")+'</div>' : '')+'</li>'; }).join("")+'</ol>';
+    if(r.tip) h += '<p class="tip">'+esc(r.tip)+'</p>';
+    return h+'</div>';
+  }
+  let fsLock = null;
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  async function toggleFullscreen(){
+    try{
+      if(fsEl()){
+        await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen());
+        return;
+      }
+      const el = document.documentElement;
+      await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen());
+    }catch(e){
+      toast("This browser won't go full screen from here. A kiosk app like Fully Kiosk can do it instead.");
+    }
+  }
+  async function onFsChange(){
+    const on = !!fsEl();
+    $("fsBtn").setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+    $("fsBtn").setAttribute("aria-pressed", String(on));
+    if(on){
+      try{ fsLock = await navigator.wakeLock.request("screen"); }catch(e){ fsLock = null; }
+    } else if(fsLock){
+      try{ await fsLock.release(); }catch(e){} fsLock = null;
+    }
+  }
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+  document.addEventListener("visibilitychange", async ()=>{
+    if(document.visibilityState==="visible" && fsEl() && !fsLock){
+      try{ fsLock = await navigator.wakeLock.request("screen"); }catch(e){}
+    }
+  });
+
+  async function toggleAwake(){
+    if(wakeLock){ try{ await wakeLock.release(); }catch(e){} wakeLock = null; if(openId) Q.renderSheet(); return; }
+    try{
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", ()=>{ wakeLock = null; if(openId) Q.renderSheet(); });
+      toast("The screen will stay on while this page is open");
+    }catch(e){ wakeLock = null; toast("This device won't keep the screen on from here. Turn off auto-lock in its settings instead."); }
+    if(openId) Q.renderSheet();
+  }
+
+  /* ---------- Step timers ---------- */
+  const ICON = {
+    clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.5l2.5 2M10 3h4"/></svg>',
+    pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>',
+    play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+    pot:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h16v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 10h2M20 10h2M9.5 6.5c0-1.2 1.2-1.6 1.2-3M13.5 6.5c0-1.2 1.2-1.6 1.2-3"/></svg>'
+  };
+  const stepText = s => typeof s==="string" ? s : (s && s.text) || "";
+  const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+  const TVERBS = ["simmer","cook","bake","roast","boil","rest","microwave","steam","sear","brown","marinate","chill","soak","toast","fry","saute","broil","grill","stir","whisk","heat","reduce","knead","rise","proof","stand","melt","poach","blanch","braise","cool","freeze"];
+  const DUR_RE = /(?:\b(?:about|for|another)\s+)?\b(\d+(?:\.\d+)?)(½)?(?:\s*(?:to|–|—|-)\s*(\d+(?:\.\d+)?)(½)?)?(?:\s*|-)(hours?|hrs?|minutes?|mins?|seconds?|secs?)\b(\s+(?:per|each|a)\s+(?:side|batch))?/gi;
+  function spanTxt(ms){ if(ms<60e3) return Math.round(ms/1e3)+" sec"; const m = Math.round(ms/6e4); if(m<60) return m+" min"; const h = Math.floor(m/60), r = m%60; return h+" hr"+(r?" "+r+" min":""); }
+  function rangeTxt(lo,hi){ if(lo===hi) return spanTxt(lo); if(hi<36e5 && lo>=6e4) return Math.round(lo/6e4)+"–"+Math.round(hi/6e4)+" min"; return spanTxt(lo)+"–"+spanTxt(hi); }
+  // Finds the times written into a step ("simmer 15 to 20 minutes", "2 to 3 minutes per side").
+  // A range starts the timer at the short end; the alarm then offers the rest.
+  function durations(text){
+    const out = []; let mm; DUR_RE.lastIndex = 0;
+    while((mm = DUR_RE.exec(text))){
+      const u = mm[5].toLowerCase(), mult = u[0]==="h" ? 36e5 : u[0]==="m" ? 6e4 : 1e3;
+      let lo = (parseFloat(mm[1]) + (mm[2]?.5:0))*mult, hi = mm[3] ? (parseFloat(mm[3]) + (mm[4]?.5:0))*mult : lo;
+      if(hi<lo){ const x = lo; lo = hi; hi = x; }
+      if(hi < 30e3 || lo <= 0) continue;
+      const sent = text.slice(0, mm.index).split(/[.;!?]/).pop().toLowerCase();
+      let verb = "", at = -1;
+      TVERBS.forEach(v=>{ const re = new RegExp("\\b"+v+"\\b","g"); let x; while((x = re.exec(sent))){ if(x.index>at){ at = x.index; verb = v; } } });
+      const per = mm[6] ? " per "+mm[6].trim().split(/\s+/).pop().toLowerCase() : "";
+      out.push({start:mm.index, end:mm.index+mm[0].length, lo, hi, verb, label:(verb?cap(verb)+" ":"")+rangeTxt(lo,hi)+per});
+    }
+    return out;
+  }
+
+  const TKEY = "supperboard-timers";
+  let timers = [], actx = null, alarmLoop = null, alarmAt = 0, warned = false;
+  try{
+    const raw = JSON.parse(localStorage.getItem(TKEY) || "[]"), now = Date.now();
+    if(Array.isArray(raw)) timers = raw.filter(t=>t && t.id && (t.end || t.paused!=null || t.done))
+      .filter(t=>!(t.end && now-t.end > 30*60e3) && !(t.done && t.doneAt && now-t.doneAt > 30*60e3))
+      .map(t=>{ if(t.end && t.end<=now){ t.done = true; t.alarming = true; t.doneAt = t.end; t.end = null; } return t; });
+  }catch(e){ timers = []; }
+  const saveTimers = () => { try{ localStorage.setItem(TKEY, JSON.stringify(timers)); }catch(e){} };
+  const timerById = id => timers.find(t=>t.id===id);
+  const tLeft = t => t.done ? 0 : t.paused!=null ? t.paused : Math.max(0, t.end - Date.now());
+  function clock(ms){ const s = Math.ceil(ms/1e3), h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? h+":"+pad(m)+":"+pad(x) : m+":"+pad(x); }
+  // Sound can only start after a tap, so the audio context is opened when a timer is started.
+  function ensureAudio(){ try{ actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if(actx.state==="suspended") actx.resume(); }catch(e){ actx = null; } }
+  function ring(){
+    try{ if(navigator.vibrate) navigator.vibrate([260,120,260]); }catch(e){}
+    if(!actx) return;
+    try{
+      if(actx.state==="suspended") actx.resume();
+      const t0 = actx.currentTime + .02;
+      [[988,0],[784,.2],[988,.4],[784,.6]].forEach(([f,o])=>{
+        const os = actx.createOscillator(), g = actx.createGain();
+        os.type = "triangle"; os.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t0+o); g.gain.exponentialRampToValueAtTime(.45, t0+o+.015); g.gain.exponentialRampToValueAtTime(.0001, t0+o+.17);
+        os.connect(g); g.connect(actx.destination); os.start(t0+o); os.stop(t0+o+.19);
+      });
+    }catch(e){}
+  }
+  function startAlarm(){
+    if(alarmLoop) return;
+    alarmAt = Date.now(); Ask.hush(); ring();
+    alarmLoop = setInterval(()=>{
+      if(!timers.some(t=>t.alarming) || Date.now()-alarmAt > 120e3){ clearInterval(alarmLoop); alarmLoop = null; return; }
+      ring();
+    }, 1800);
+  }
+  function startTimer(t){
+    ensureAudio();
+    timers = timers.filter(x=>x.id!==t.id); timers.push(t); saveTimers(); renderTimers();
+    if(!warned){ warned = true; toast("Timer started. Keep this page open so the alarm can sound."); }
+  }
+  function timerAct(act, id, b){
+    if(act==="tStart"){
+      const m = findMeal(b.dataset.meal), i = +b.dataset.step, s = m && m.recipe && (m.recipe.steps||[])[i];
+      const d = s!=null && durations(stepText(s))[+b.dataset.j]; if(!d) return;
+      startTimer({id, meal:m.id, step:i, label:d.label, verb:d.verb, hi:d.hi, extra:d.hi-d.lo, end:Date.now()+d.lo, paused:null, done:false, alarming:false});
+      return;
+    }
+    if(act==="tPreset"){
+      const min = +b.dataset.min, c = cookCard();
+      cookPresetsOpen = false;
+      startTimer({id:(cookId||"x")+":c"+Date.now(), meal:cookId, step:c && c.t==="step" ? c.i : null, label:min+" min timer", verb:"", hi:min*6e4, extra:0, end:Date.now()+min*6e4, paused:null, done:false, alarming:false});
+      return;
+    }
+    const t = timerById(id); if(!t) return;
+    if(act==="tJump"){
+      const m = findMeal(t.meal); if(!m || !m.recipe) return;
+      const k = t.step!=null ? cookCards(m.recipe).findIndex(x=>x.t==="step" && x.i===t.step) : -1;
+      if(cookId===m.id){ if(k>=0){ cookIdx = k; cookIngOpen = false; renderCook(); $("cookBody").scrollTop = 0; } }
+      else openCook(m.id, k>=0 ? k : undefined);
+      return;
+    }
+    if(act==="tToggle" && !t.done){
+      ensureAudio();
+      if(t.paused!=null){ t.end = Date.now() + t.paused; t.paused = null; }
+      else { t.paused = Math.max(1000, t.end - Date.now()); t.end = null; }
+    }
+    else if(act==="tAdd"){ ensureAudio(); t.done = false; t.alarming = false; t.doneAt = null; t.paused = null; t.extra = 0; t.end = Date.now() + (+b.dataset.ms); }
+    else timers = timers.filter(x=>x!==t);  // tStop, tCancel, or tapping a finished chip
+    saveTimers(); renderTimers();
+  }
+  function tick(){
+    if(!timers.length) return;
+    const now = Date.now(); let fired = false;
+    timers.forEach(t=>{ if(!t.done && t.end && now>=t.end){ t.done = true; t.alarming = true; t.end = null; t.doneAt = now; fired = true; } });
+    if(fired){ saveTimers(); renderTimers(); startAlarm(); }
+    document.querySelectorAll("[data-tleft]").forEach(el=>{ const t = timerById(el.dataset.tleft); if(t){ const v = clock(tLeft(t)); if(el.textContent!==v) el.textContent = v; } });
+  }
+  setInterval(tick, 500);
+  document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible") tick(); });
+
+  function chipHtml(m, i, j, d, big){
+    const id = m.id+":s"+i+":t"+j, t = timerById(id), cls = "tm"+(big?" big":"");
+    if(!t) return '<button type="button" class="'+cls+'" data-act="tStart" data-tid="'+esc(id)+'" data-meal="'+esc(m.id)+'" data-step="'+i+'" data-j="'+j+'" aria-label="Start timer, '+esc(d.label)+'">'+ICON.clock+'<span>'+esc(d.label)+'</span></button>';
+    if(t.done) return '<button type="button" class="'+cls+' done" data-act="tStop" data-tid="'+esc(id)+'">'+ICON.clock+'<span>Time\'s up · Stop</span></button>';
+    const p = t.paused!=null;
+    return '<span class="tmwrap"><button type="button" class="'+cls+(p?' paused':' run')+'" data-act="tToggle" data-tid="'+esc(id)+'" aria-label="'+(p?'Resume':'Pause')+' timer">'+(p?ICON.play:ICON.pause)+
+      '<span data-tleft="'+esc(id)+'">'+clock(tLeft(t))+'</span><span class="sub">'+(p?'Paused':esc(d.label))+'</span></button>'+
+      '<button type="button" class="tmx" data-act="tCancel" data-tid="'+esc(id)+'" aria-label="Cancel timer">'+X+'</button></span>';
+  }
+  function pillHtml(t, here){
+    const m = findMeal(t.meal), p = t.paused!=null;
+    const lbl = (t.step!=null ? "Step "+(t.step+1)+" · " : "")+t.label+(!here && m ? " · "+m.title : "");
+    return '<div class="tpill'+(p?' paused':'')+'"><button type="button" class="tp-main" data-act="tJump" data-tid="'+esc(t.id)+'"><span class="tp-l">'+esc(lbl)+'</span><span class="tp-t" data-tleft="'+esc(t.id)+'">'+clock(tLeft(t))+'</span></button>'+
+      '<button type="button" class="tp-b" data-act="tToggle" data-tid="'+esc(t.id)+'" aria-label="'+(p?'Resume':'Pause')+' timer">'+(p?ICON.play:ICON.pause)+'</button>'+
+      '<button type="button" class="tp-b" data-act="tCancel" data-tid="'+esc(t.id)+'" aria-label="Cancel timer">'+X+'</button></div>';
+  }
+  const liveTimers = () => timers.filter(t=>!t.done).sort((a,b)=>tLeft(a)-tLeft(b));
+  function renderDock(){
+    const live = liveTimers(), el = $("dock"), show = !cookId && live.length > 0;
+    el.hidden = !show; el.innerHTML = show ? live.map(t=>pillHtml(t,false)).join("") : "";
+    document.body.classList.toggle("dock-on", show);
+    if(show) document.body.style.setProperty("--dock-h", (el.offsetHeight + 8)+"px");
+  }
+  function renderAlarm(){
+    const al = timers.filter(t=>t.alarming), el = $("alarm");
+    if(!al.length){ el.hidden = true; el.innerHTML = ""; return; }
+    const t = al[0], m = findMeal(t.meal), more = t.extra >= 6e4;
+    const where = [t.step!=null ? "Step "+(t.step+1) : "", m ? m.title : ""].filter(Boolean).join(" · ");
+    el.innerHTML = '<span class="eyebrow">'+esc(where || "Timer")+(al.length>1 ? ' · '+al.length+' timers done' : '')+'</span>'+
+      '<b>'+esc(t.verb ? cap(t.verb)+" time is up" : "Time's up")+'</b>'+
+      '<p>'+esc(more ? "Check it now. The recipe allows up to "+spanTxt(t.hi)+"." : t.label+" is done.")+'</p>'+
+      '<div class="row">'+(more ? '<button type="button" class="btn small" data-act="tAdd" data-tid="'+esc(t.id)+'" data-ms="'+t.extra+'">Add '+spanTxt(t.extra)+'</button>' : '')+
+      '<button type="button" class="btn small'+(more?' ghost':'')+'" data-act="tAdd" data-tid="'+esc(t.id)+'" data-ms="60000">Add 1 min</button>'+
+      '<button type="button" class="btn small ghost" data-act="tStop" data-tid="'+esc(t.id)+'">Stop</button></div>';
+    el.hidden = false;
+  }
+  function renderTimers(){ renderDock(); renderAlarm(); if(cookId) renderCook(); if(openId) Q.renderSheet(); }
+
+  /* ---------- Cook mode ---------- */
+  let cookId = null, cookIdx = 0, cookIngOpen = false, cookPresetsOpen = false, cookFs = false, cookLock = null;
+  const cookCards = r => { const c = []; if((r.ingredients||[]).length) c.push({t:"ing"}); (r.steps||[]).forEach((s,i)=>c.push({t:"step",i})); c.push({t:"done"}); return c; };
+  function cookCard(){ const m = cookId && findMeal(cookId); return m && m.recipe ? cookCards(m.recipe)[cookIdx] : null; }
+  function ingListHtml(m){
+    return '<ul class="ing">'+(m.recipe.ingredients||[]).map((x,i)=>{ const k = m.id+":i"+i, on = checked.has(k);
+      return '<li><button type="button" data-act="tick" data-k="'+esc(k)+'" aria-pressed="'+on+'" class="'+(on?"on":"")+'"><span class="box" aria-hidden="true">'+(on?"✓":"")+'</span><span class="lbl">'+esc(x)+'</span></button></li>'; }).join("")+'</ul>';
+  }
+  function markedStep(text){
+    let h = "", p = 0;
+    durations(text).forEach(d=>{ h += esc(text.slice(p, d.start))+'<mark class="dur">'+esc(text.slice(d.start, d.end))+'</mark>'; p = d.end; });
+    return h + esc(text.slice(p));
+  }
+  function renderCook(){
+    if(!cookId) return;
+    const m = findMeal(cookId);
+    if(!m || !m.recipe){ exitCook(); return; }
+    const r = m.recipe, steps = r.steps||[], cards = cookCards(r), hasIng = (r.ingredients||[]).length > 0;
+    cookIdx = Math.max(0, Math.min(cookIdx, cards.length-1));
+    const c = cards[cookIdx], showIng = c.t==="ing" || (cookIngOpen && c.t==="step");
+    $("cookTitle").textContent = m.title;
+    $("cookPos").textContent = c.t==="ing" ? "Before you start" : c.t==="step" ? "Step "+(c.i+1)+" of "+steps.length : "All done";
+    $("cook").style.setProperty("--field", Q.field(m));
+    $("cookProg").innerHTML = cards.map((x,k)=>{
+      if(x.t==="done" && m._col==="meals") return "";
+      const done = x.t==="step" ? checked.has(m.id+":s"+x.i) : k < cookIdx, lab = x.t==="ing" ? "Ingredients" : x.t==="step" ? "Step "+(x.i+1) : "Finish";
+      return '<button type="button" data-act="cookGo" data-i="'+k+'" class="'+(k===cookIdx?"cur":done?"on":"")+'" aria-label="'+lab+'"'+(k===cookIdx?' aria-current="step"':'')+'></button>';
+    }).join("");
+    const ib = $("cookIngBtn"); ib.hidden = !hasIng || c.t!=="step"; ib.setAttribute("aria-pressed", String(cookIngOpen));
+    $("cookTimerBtn").setAttribute("aria-expanded", String(cookPresetsOpen));
+    const pr = $("cookPresets"); pr.hidden = !cookPresetsOpen;
+    pr.innerHTML = cookPresetsOpen ? '<span class="muted">Quick timer</span>'+[1,2,3,5,8,10,15,20,30].map(n=>'<button type="button" class="tm" data-act="tPreset" data-min="'+n+'">'+n+' min</button>').join("") : "";
+    const live = liveTimers(), tray = $("cookTray");
+    tray.hidden = !live.length; tray.innerHTML = live.map(t=>pillHtml(t, t.meal===cookId)).join("");
+    let h;
+    if(showIng){
+      const fx = [r.serves?"Serves "+r.serves:"", r.time||"", r.oven?"Oven "+r.oven:""].filter(Boolean);
+      h = (c.t==="step" ? '<button type="button" class="btn small ghost" style="align-self:flex-start" data-act="cookIng">Back to step '+(c.i+1)+'</button>' : '')+
+        '<h2 class="ck-h">'+(c.t==="ing"?"Get these out":"Ingredients")+'</h2>'+(fx.length ? '<div class="rfacts">'+fx.map(f=>'<span class="fact">'+esc(f)+'</span>').join("")+'</div>' : '')+ingListHtml(m)+
+        (c.t==="ing" && r.oven ? '<p class="tip">Preheat the oven to '+esc(r.oven)+'.</p>' : '');
+    } else if(c.t==="step"){
+      const txt = stepText(steps[c.i]), ds = durations(txt);
+      h = '<div class="ck-num" aria-hidden="true">'+(c.i+1)+'</div><p class="ck-text">'+markedStep(txt)+'</p>'+
+        (ds.length ? '<div class="ck-tms">'+ds.map((d,j)=>chipHtml(m, c.i, j, d, true)).join("")+'</div>' : '');
+    } else {
+      h = '<span class="eyebrow">'+esc(m.date ? fmt(m.date,{weekday:"long",month:"short",day:"numeric"}) : "All done")+'</span><h2 class="ck-h big">Dinner\'s ready</h2>'+
+        (r.tip ? '<p class="tip">'+esc(r.tip)+'</p>' : '')+
+        (m.date<=today() ? '<div class="stack" style="gap:4px"><span class="eyebrow">How was it?</span><div>'+starsHtml(m,false)+'</div></div>' : '')+
+        (m._col==="meals" ? '<div><button type="button" class="btn" data-act="qCooked" data-id="'+esc(m.id)+'">Mark as cooked</button></div>' : '')+
+        '<p class="muted" style="margin:0">Add notes for next time on the meal\'s card.</p>';
+    }
+    $("cookMain").innerHTML = h;
+    const side = $("cookSide"); side.hidden = !(c.t==="step" && hasIng && !cookIngOpen);
+    side.innerHTML = side.hidden ? "" : '<span class="eyebrow">Ingredients</span>'+ingListHtml(m);
+    $("cookPrevBtn").disabled = cookIdx===0;
+    $("cookNextBtn").textContent = c.t==="ing" ? "Start cooking" : c.t==="done" ? "Back to the board" : c.i===steps.length-1 ? (m._col==="meals" ? "Dinner is ready" : "Finish") : "Next step";
+  }
+  function cookMove(dir){
+    const m = cookId && findMeal(cookId); if(!m || !m.recipe) return;
+    const cards = cookCards(m.recipe), c = cards[cookIdx];
+    if(dir>0){
+      if(c && c.t==="step") checked.add(m.id+":s"+c.i);
+      if(m._col==="meals" && c && c.t==="step" && cards[cookIdx+1] && cards[cookIdx+1].t==="done"){ Q.finish(m); return; }  // on to the rating screen
+      if(cookIdx >= cards.length-1){ exitCook(); return; }
+    }
+    const ni = Math.max(0, Math.min(cards.length-1, cookIdx+dir)); if(ni===cookIdx) return;
+    cookIdx = ni; cookIngOpen = false; renderCook(); $("cookBody").scrollTop = 0;
+    if(openId) Q.renderSheet();
+  }
+  async function openCook(id, at){
+    const m = findMeal(id); if(!m || !m.recipe) return;
+    const cards = cookCards(m.recipe);
+    if(typeof at==="number") cookIdx = at;
+    else {
+      // Pick up where you left off on this device: the first step not yet done.
+      const began = (m.recipe.steps||[]).some((s,i)=>checked.has(m.id+":s"+i));
+      const k = cards.findIndex(x=>x.t==="step" && !checked.has(m.id+":s"+x.i));
+      cookIdx = began ? (k>=0 ? k : cards.length-1) : 0;
+    }
+    cookId = id; cookIngOpen = false; cookPresetsOpen = false;
+    $("cook").hidden = false; document.body.classList.add("cooking");
+    renderCook(); renderDock(); $("cookBody").scrollTop = 0;
+    try{ $("cookNextBtn").focus({preventScroll:true}); }catch(e){}
+    if(!fsEl()){
+      try{
+        const el = document.documentElement;
+        const p = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null;
+        if(p && p.then) await p;
+        cookFs = !!fsEl();
+      }catch(e){ cookFs = false; }
+    }
+    if(!cookLock && cookId){
+      try{ cookLock = await navigator.wakeLock.request("screen"); cookLock.addEventListener("release", ()=>{ cookLock = null; }); }catch(e){ cookLock = null; }
+    }
+  }
+  async function exitCook(){
+    if(!cookId) return;
+    Ask.close(); cookId = null; $("cook").hidden = true; document.body.classList.remove("cooking");
+    renderDock(); if(openId) Q.renderSheet();
+    if(cookLock){ try{ await cookLock.release(); }catch(e){} cookLock = null; }
+    if(cookFs && fsEl()){ try{ await (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen()); }catch(e){} }
+    cookFs = false;
+  }
+  document.addEventListener("visibilitychange", async ()=>{
+    if(document.visibilityState==="visible" && cookId && !cookLock){
+      try{ cookLock = await navigator.wakeLock.request("screen"); cookLock.addEventListener("release", ()=>{ cookLock = null; }); }catch(e){}
+    }
+  });
+  (function(){
+    let sx = null, sy = 0; const body = $("cookBody");
+    body.addEventListener("touchstart", e=>{ if(e.touches.length===1){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, {passive:true});
+    body.addEventListener("touchend", e=>{
+      if(sx==null) return; const t = e.changedTouches[0], dx = t.clientX-sx, dy = t.clientY-sy; sx = null;
+      if(Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy)*1.5) cookMove(dx<0 ? 1 : -1);
+    }, {passive:true});
+  })();
+
+  /* ---------- Home: shared calendar, to-dos, weather, one-tap reorder ---------- */
+  const CAL = CFG.calendarId || "", CAL_SERVER = "Google Calendar";
+  const REORDER_SERVER = "Claude Code Remote", RE = CFG.reorder || null;
+  const H = {todos:[], todosLoaded:false, outbox:[], reorder:null, reorderLoaded:false, wx:null, calCache:null, live:null, liveAt:0, calErr:null, names:{}, showDone:false, reorderConfirm:false, me:null};
+  let mcp = null, userNs = null, calUnsub = null, calDay = null;
+  const nowIso = () => new Date().toISOString();
+  const hm = d => d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+  const localIso = d => keyOf(d)+"T"+pad(d.getHours())+":"+pad(d.getMinutes())+":00";
+  const WX = {
+    sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
+    partly:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5v1.6M3.5 9h1.6M5 5l1.1 1.1M13 5l-1.1 1.1"/><path d="M6.6 11.4A3.5 3.5 0 0 1 12.3 8"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z"/></svg>',
+    cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 19h10.5a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 7 19z"/></svg>',
+    rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10.5a3.8 3.8 0 0 0 .5-7.6 5.8 5.8 0 0 0-11.1 1.5A3.1 3.1 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/></svg>',
+    storm:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 15h10.5a3.8 3.8 0 0 0 .5-7.6 5.8 5.8 0 0 0-11.1 1.5A3.1 3.1 0 0 0 7 15z"/><path d="M12.5 15.5 10.5 19h3l-2 3"/></svg>',
+    snow:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6l2.5-1.5M9.5 19.5 12 18l2.5 1.5"/></svg>',
+    fog:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M3 13h18M5 17h14"/></svg>'
+  };
+  function wxKind(text){
+    const t = String(text||"").toLowerCase();
+    if(/thunder|storm/.test(t)) return "storm";
+    if(/snow|sleet|ice|freezing/.test(t)) return "snow";
+    if(/rain|shower|drizzle/.test(t)) return "rain";
+    if(/fog|haze|mist|smoke/.test(t)) return "fog";
+    if(/partly|mostly sunny|increasing|decreasing|few clouds|mixed/.test(t)) return "partly";
+    if(/cloud|overcast|gray|grey/.test(t)) return "cloud";
+    return "sun";
+  }
+  const GI = {
+    cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
+    check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
+    bag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7.5V6a5 5 0 0 1 10 0v1.5"/><path d="M5 7.5h14l-1 13H6z"/><path d="M9.5 13.5c.8 1 4.2 1 5 0M10 11h.01M14 11h.01"/></svg>'
+  };
+
+  // Calendar
+  function normEvents(p){
+    return ((p && p.events) || []).filter(e=>e && e.status!=="cancelled").map(e=>({
+      id:e.id, title:e.summary || "Busy", location:e.location || "",
+      start:(e.start && (e.start.dateTime || e.start.date)) || "", end:(e.end && (e.end.dateTime || e.end.date)) || "",
+      allDay:!!(e.start && e.start.date && !e.start.dateTime)
+    }));
+  }
+  const evDay = e => e.allDay ? e.start.slice(0,10) : keyOf(new Date(e.start));
+  function calEvents(){
+    const base = H.live || (H.calCache && H.calCache.events) || [];
+    const pend = H.outbox.filter(o=>o.status==="pending" && o.date).map(o=>({id:"ob-"+o.id, title:o.title, location:"", allDay:!o.time, start:o.date+(o.time?"T"+o.time:""), end:"", pending:true}));
+    const t = today(), last = addDays(t,14);
+    return base.concat(pend).filter(e=>e.start && evDay(e)>=t && evDay(e)<last)
+      .sort((a,b)=>{ const ka = evDay(a), kb = evDay(b); if(ka!==kb) return ka<kb?-1:1; if(a.allDay!==b.allDay) return a.allDay?-1:1; return new Date(a.start)-new Date(b.start); });
+  }
+  function calInput(){ const t = today(); return {calendarId:CAL, startTime:t+"T00:00:00", endTime:addDays(t,14)+"T00:00:00", orderBy:"startTime", pageSize:100}; }
+  function startCalWatch(){
+    if(!mcp) return;
+    if(calUnsub){ try{ calUnsub(); }catch(e){} calUnsub = null; }
+    calDay = today();
+    try{
+      calUnsub = mcp.watchTool(CAL_SERVER, "list_events", calInput(), ev=>{
+        if(ev.type==="data"){ H.live = normEvents(ev.result && ev.result.payload); H.liveAt = (ev.result && ev.result.cache && ev.result.cache.storedAt) || Date.now(); H.calErr = null; }
+        else {
+          const c = (ev.error && ev.error.code) || "upstream_error";
+          if(["needs_reauth","server_not_connected","blocked_by_policy","approval_required","not_in_manifest","selection_required","not_granted","capability_disabled"].includes(c)){ H.live = null; H.calErr = c; }
+          else if(!H.live) H.calErr = c;
+        }
+        renderHome(); renderTop();
+      }, {refetchInterval: 15*60e3});
+    }catch(e){ H.calErr = "upstream_error"; }
+  }
+  async function allowCalendar(){
+    if(!mcp) return;
+    try{
+      const r = await mcp.callTool(CAL_SERVER, "list_events", calInput());
+      H.live = normEvents(r && r.payload); H.liveAt = Date.now(); H.calErr = null; renderHome(); renderTop(); startCalWatch();
+    }catch(e){ H.calErr = (e && e.code) || "upstream_error"; renderHome(); toast(calErrText(H.calErr)); }
+  }
+  function calErrText(c){
+    if(c==="approval_required") return "The board needs your OK to read the shared calendar on this device.";
+    if(c==="needs_reauth") return "Reconnect Google Calendar in claude.ai Settings → Connectors to see the calendar here.";
+    if(c==="server_not_connected" || c==="selection_required") return "This device's Claude account doesn't have Google Calendar connected, so it shows the last synced copy.";
+    if(c==="not_in_manifest") return "Calendar access is turned off for this board on this device.";
+    return "Couldn't reach the calendar just now. Showing the last synced copy.";
+  }
+  function evWhen(e){ if(e.allDay) return "All day"; if(e.pending && !e.start.includes("T")) return "All day"; return hm(new Date(e.start)); }
+  function dayLabel(k){ const t = today(); if(k===t) return "Today"; if(k===addDays(t,1)) return "Tomorrow"; return fmt(k,{weekday:"long"}); }
+
+  function renderCal(){
+    $("calWrap").hidden = !CAL && !H.calCache;   // nothing to show until a calendar is set up
+    const evs = calEvents(), now = new Date();
+    let meta = "";
+    if(H.live) meta = "Live";
+    else if(H.calCache && H.calCache.updatedAt) meta = "Synced "+new Date(H.calCache.updatedAt).toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"});
+    $("calMeta").textContent = meta;
+    let h = "";
+    if(H.calErr && !H.live){
+      h += '<p class="calnote">'+esc(calErrText(H.calErr))+'</p>';
+      if(H.calErr==="approval_required") h += '<div><button type="button" class="btn small ghost" data-act="calAllow">Show the calendar here</button></div>';
+    }
+    if(!evs.length){
+      h += (H.live || H.calCache) ? '<div class="empty">Nothing on the shared calendar for the next two weeks. Add something below, or tell Claude to put it on.</div>'
+                                  : (mcp && !H.calErr ? '<div class="empty">Loading the shared calendar…</div>' : '<div class="empty">The shared calendar shows up here once it syncs.</div>');
+    } else {
+      const days = {}; evs.forEach(e=>{ const k = evDay(e); (days[k] = days[k] || []).push(e); });
+      h += '<div class="cal">'+Object.keys(days).slice(0,8).map(k=>'<div class="calday'+(k===today()?' is-today':'')+'"><div class="dh"><b>'+esc(dayLabel(k))+'</b><span class="muted" style="font-size:.85rem">'+esc(fmt(k,{month:"short",day:"numeric"}))+'</span></div><ul class="evs">'+
+        days[k].map(e=>{ const past = !e.allDay && e.end && new Date(e.end) < now;
+          return '<li class="ev'+(e.pending?' pending':'')+(past?' past':'')+'"><span class="when">'+esc(evWhen(e))+'</span><span class="what"><span class="t">'+esc(e.title)+'</span>'+
+            (e.location?'<span class="loc">'+esc(e.location)+'</span>':'')+(e.pending?'<span class="loc">Waiting to sync to the calendar</span>':'')+'</span></li>'; }).join("")+'</ul></div>').join("")+'</div>';
+    }
+    $("calDyn").innerHTML = h;
+    if(!$("evDate").value) $("evDate").value = today();
+  }
+
+  async function addEvent(){
+    const title = $("evTitle").value.trim(), date = $("evDate").value || today(), time = $("evTime").value;
+    if(!title){ $("evTitle").focus(); return; }
+    let input;
+    if(time){ const s = new Date(date+"T"+time); input = {calendarId:CAL, summary:title, description:"Added from the kitchen board", startTime:localIso(s), endTime:localIso(new Date(s.getTime()+36e5))}; }
+    else input = {calendarId:CAL, summary:title, description:"Added from the kitchen board", allDay:true, startTime:date+"T00:00:00", endTime:addDays(date,1)+"T00:00:00"};
+    const clear = ()=>{ $("evTitle").value = ""; $("evTime").value = ""; $("evDate").value = today(); };
+    const queue = async (msg)=>{ if(await save(()=>db.collection("calOutbox").add({title, date, time:time||"", by:H.me||"", at:nowIso(), status:"pending"}), msg)) clear(); };
+    if(!mcp || !CAL){ return queue("Saved. Claude adds it to the shared calendar at the next sync."); }
+    try{
+      await mcp.callTool(CAL_SERVER, "create_event", input, {cache:false});
+      clear(); toast("Added to the calendar");
+      mcp.invalidate(CAL_SERVER, "list_events").catch(()=>{});
+    }catch(e){
+      const c = e && e.code;
+      if(c==="approval_required") toast("Allow Google Calendar for this board when Claude asks, then add it again.");
+      else if(c==="server_unavailable" || c==="upstream_error" || c==="cancelled" || c==="tool_error") toast("Couldn't confirm it was added. Check the calendar before adding it again.");
+      else queue("Saved. Claude adds it to the shared calendar at the next sync.");
+    }
+  }
+
+  // To-dos
+  function whoName(id){ if(!id) return ""; if(id===H.me) return "you"; return H.names[id] || ""; }
+  let namesBusy = false;
+  async function resolveNames(){
+    if(!userNs || namesBusy) return;
+    const ids = [...new Set(H.todos.map(t=>t.by).filter(Boolean))].filter(i=>!(i in H.names) && i!==H.me);
+    if(!ids.length) return;
+    namesBusy = true;
+    try{ const ps = await userNs.profiles(ids); ids.forEach(i=>{ H.names[i] = (ps && ps[i] && ps[i].name) || ""; }); renderHome(); }catch(e){}
+    namesBusy = false;
+  }
+  function renderTodos(){
+    if(!H.todosLoaded){ return; }
+    const t = today();
+    const open = H.todos.filter(x=>!x.done).sort((a,b)=>{ const da = a.due||"9999", dbb = b.due||"9999"; if(da!==dbb) return da<dbb?-1:1; return (a.at||"")<(b.at||"")?-1:1; });
+    const done = H.todos.filter(x=>x.done).sort((a,b)=>(a.doneAt||"")<(b.doneAt||"")?1:-1);
+    $("todoCount").textContent = open.length ? open.length+" open" : "";
+    const row = x=>{ const who = whoName(x.by), late = x.due && x.due<t && !x.done;
+      const dueTxt = x.due ? (x.due===t?"Due today":x.due===addDays(t,1)?"Due tomorrow":(late?"Was due ":"Due ")+fmt(x.due,{weekday:"short",month:"short",day:"numeric"})) : "";
+      const meta = [dueTxt ? '<span class="due'+(late?' late':'')+'">'+esc(dueTxt)+'</span>' : "", who ? "Added by "+esc(who) : ""].filter(Boolean).join(" · ");
+      return '<li class="'+(x.done?'done':'')+'"><button type="button" class="chk" data-act="todoTick" data-id="'+esc(x.id)+'" aria-pressed="'+(!!x.done)+'" aria-label="'+(x.done?'Mark not done':'Mark done')+': '+esc(x.text)+'"><span class="box" aria-hidden="true">'+(x.done?"✓":"")+'</span></button>'+
+        '<span class="txt"><span class="tt">'+esc(x.text)+'</span>'+(meta?'<span class="meta">'+meta+'</span>':'')+'</span>'+
+        '<button type="button" class="iconbtn" data-act="todoDel" data-id="'+esc(x.id)+'" aria-label="Delete '+esc(x.text)+'">'+X+'</button></li>'; };
+    let h = open.length ? '<ul class="list todo">'+open.map(row).join("")+'</ul>' : '<div class="empty">Nothing on the list. Either of you can add something above, and it shows up on both phones and the kitchen screen.</div>';
+    if(H.showDone && done.length) h += '<ul class="list todo" style="margin-top:10px">'+done.slice(0,20).map(row).join("")+'</ul>';
+    $("todoDyn").innerHTML = h;
+    const b = $("todoDoneBtn"); b.hidden = !done.length; b.textContent = H.showDone ? "Hide finished" : "Show finished ("+done.length+")";
+  }
+
+  // Weather
+  function renderWx(){
+    const w = H.wx;
+    $("wxPlace").textContent = (w && w.place) || "";
+    if(!w || !w.now){ $("wxDyn").innerHTML = '<div class="empty">Weather shows up here once it\'s synced.</div>'; return; }
+    const n = w.now, td = w.today || {};
+    const sub = [n.feels!=null && n.feels!==n.temp ? "Feels like "+n.feels+"°" : "", n.wind!=null ? "Wind "+n.wind+" mph" : ""].filter(Boolean).join(" · ");
+    const hl = [td.hi!=null ? "High "+td.hi+"°" : "", td.lo!=null ? "Low "+td.lo+"°" : ""].filter(Boolean).join(" · ");
+    let h = '<div class="wxc"><div class="top"><span class="icn">'+WX[wxKind(n.text)]+'</span><span class="big">'+esc(n.temp)+'°</span><span class="desc"><b>'+esc(n.text||"")+'</b>'+(hl?'<span>'+esc(hl)+'</span>':'')+(sub?'<span>'+esc(sub)+'</span>':'')+'</span></div>';
+    if(w.alert) h += '<div class="wxalert">'+esc(w.alert)+'</div>';
+    const days = (w.days||[]).slice(0,5);
+    if(days.length) h += '<div class="wxdays">'+days.map(d=>'<div class="wxd"><span class="dn">'+esc(d.date===today()?"Today":fmt(d.date,{weekday:"short"}))+'</span>'+WX[wxKind(d.text)]+'<span class="hi">'+(d.hi!=null?esc(d.hi)+'°':'–')+'</span><span class="muted" style="font-size:.8rem">'+(d.lo!=null?esc(d.lo)+'°':'')+'</span><span class="rn">'+(d.rain>=20?esc(d.rain)+'%':'')+'</span></div>').join("")+'</div>';
+    if(w.updatedAt){ const age = Date.now()-new Date(w.updatedAt).getTime(); h += '<p class="stale">'+(age>6*36e5?"Last updated ":"Updated ")+esc(new Date(w.updatedAt).toLocaleString("en-US",{weekday:"short",hour:"numeric",minute:"2-digit"}))+(w.source?" · "+esc(w.source):"")+'</p>'; }
+    $("wxDyn").innerHTML = h + '</div>';
+  }
+
+  // One-tap reorder: starts your own scheduled task, which fills a cart and stops at checkout.
+  function reorderState(){
+    const d = H.reorder || {}, st = d.status || "idle";
+    if((st==="requested" || st==="working") && d.requestedAt && Date.now()-new Date(d.requestedAt).getTime() > 2*36e5) return "stuck";
+    return st;
+  }
+  function renderReorder(){
+    $("reorderWrap").hidden = !RE; if(!RE) return;
+    $("reorderHead").textContent = RE.heading || "Reorder";
+    if(!H.reorderLoaded){ $("reorderDyn").innerHTML = ""; return; }
+    const d = H.reorder || {}, st = reorderState();
+    const last = d.lastOrderedAt ? "Last ordered "+new Date(d.lastOrderedAt).toLocaleDateString("en-US",{month:"short",day:"numeric"}) : (RE.shop || "");
+    const head = '<div class="head"><span class="pic">'+GI.bag+'</span><span><b>'+esc(RE.item)+'</b><span>'+esc(last)+'</span></span></div>';
+    let h;
+    if(st==="requested" || st==="working"){
+      h = '<div class="job working">'+head+'<p><span class="pulse" aria-hidden="true"></span>'+(st==="working"?"Filling the cart on the home computer…":"Waiting for the home computer to start…")+'</p>'+(d.note?'<p class="muted" style="font-size:.88rem">'+esc(d.note)+'</p>':'')+'<p class="muted" style="font-size:.88rem">You get a phone notification when it\'s at checkout.</p></div>';
+    } else if(st==="ready"){
+      h = '<div class="job ready">'+head+'<p><b>Ready at checkout'+(d.total?' · '+esc(d.total):'')+'</b>'+(d.method?'<br>'+esc(d.method):'')+'</p>'+(d.note?'<p>'+esc(d.note)+'</p>':'')+
+        '<div class="row">'+(d.checkoutUrl && /^https:\/\//.test(d.checkoutUrl)?'<a class="btn small" href="'+esc(d.checkoutUrl)+'" target="_blank" rel="noopener">Open checkout</a>':'')+'<button type="button" class="btn small ghost" data-act="reorderPlaced">I placed the order</button><button type="button" class="linkbtn" data-act="reorderReset">Cancel</button></div></div>';
+    } else if(st==="failed" || st==="stuck"){
+      h = '<div class="job failed">'+head+'<p><b>'+(st==="stuck"?"The home computer didn't answer":"The order didn't get to checkout")+'</b></p><p>'+esc(st==="stuck"?"Check that it's plugged in, awake and running the Claude app, then try again.":(d.note||"Something went wrong on the home computer."))+'</p><div class="row"><button type="button" class="btn small" data-act="reorderAsk">Try again</button><button type="button" class="linkbtn" data-act="reorderReset">Dismiss</button></div></div>';
+    } else if(H.reorderConfirm){
+      h = '<div class="job">'+head+'<div class="confirm"><span>Claude fills the cart'+(RE.shop?' at '+esc(RE.shop):'')+' on your home computer and stops at checkout. Nothing is ordered until you place it.</span><div class="row"><button type="button" class="btn small" data-act="reorderGo">Start the reorder</button><button type="button" class="btn small ghost" data-act="reorderNo">Not now</button></div></div></div>';
+    } else {
+      h = '<div class="job">'+head+(st==="placed"?'<p class="muted" style="font-size:.9rem">Order placed.</p>':'')+'<div class="row"><button type="button" class="btn" data-act="reorderAsk">Order it</button></div></div>';
+    }
+    $("reorderDyn").innerHTML = h;
+  }
+  async function startReorder(){
+    H.reorderConfirm = false;
+    const at = nowIso(), base = Object.assign({}, H.reorder || {});
+    ["status","requestedAt","requestedBy","note","total","method","checkoutUrl","updatedAt"].forEach(k=>delete base[k]);
+    const ok = await save(()=>db.doc("jobs/reorder").set(Object.assign(base, {status:"requested", requestedAt:at, requestedBy:H.me||"", note:"", total:"", method:"", updatedAt:at})));
+    if(!ok){ renderReorder(); return; }
+    const noMac = "This device can't reach the home computer. Ask Claude to start the order, or tap it on another device.";
+    if(!mcp){ save(()=>db.doc("jobs/reorder").update({note:noMac})); toast(noMac); return; }
+    try{
+      await mcp.callTool(REORDER_SERVER, "fire_trigger", {trigger_id:RE.triggerId, text:"Requested from the kitchen board."}, {cache:false});
+      toast("Started on the home computer. You'll get a notification when it's at checkout.");
+    }catch(e){
+      const c = e && e.code;
+      if(c==="approval_required"){ save(()=>db.doc("jobs/reorder").update({status:"idle"})); toast("Allow Claude Code Remote for this board when Claude asks, then tap Order it again."); }
+      else if(c==="server_unavailable" || c==="upstream_error" || c==="cancelled") toast("The request may not have reached the home computer. If nothing changes in 10 minutes, tap Try again.");
+      else { save(()=>db.doc("jobs/reorder").update({note:noMac})); toast(noMac); }
+    }
+  }
+
+  // Top bar: the date, with weather (when it's fresh) and the next thing today; a dot when Home needs someone.
+  function renderTop(){
+    const t = today(), w = H.wx, d = H.reorder || {}, now = new Date(), bits = [];
+    $("todayLabel").textContent = fmt(t,{weekday:"long",month:"short",day:"numeric"});
+    if(w && w.now && Date.now()-new Date(w.updatedAt).getTime() < 8*36e5) bits.push(w.now.temp+"° "+(w.now.text||""));
+    const nx = dbState==="ready" && calEvents().find(e=>evDay(e)===t && (e.allDay || new Date(e.end||e.start)>=now));
+    if(nx) bits.push(nx.title+(nx.allDay ? "" : " at "+hm(new Date(nx.start))));
+    $("todayMeta").textContent = bits.join(", ");
+    $("dotHome").hidden = !(d.status==="ready" || d.status==="failed" || H.todos.some(x=>!x.done && x.due && x.due<=t));
+  }
+  function renderHome(){
+    if(dbState==="none"){ ["calDyn","todoDyn","wxDyn","reorderDyn"].forEach(i=>$(i).innerHTML = ""); return; }
+    if(dbState!=="ready") return;
+    renderCal(); renderTodos(); renderWx(); renderReorder();
+  }
+
+  function render(){
+    Q.renderToday(); Q.renderPlan(); renderFeedback(); renderHome(); renderTop();
+    if(openId) Q.renderSheet();
+    renderDock(); renderAlarm(); if(cookId) renderCook();
+  }
+
+  function setTab(t){
+    tab = t;
+    ["today","plan","home"].forEach(x=>{ $("v-"+x).hidden = x!==t; });
+    document.querySelectorAll(".tabs button").forEach(b=>{ if(b.dataset.tab===t) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+    if(dbState==="ready") Q.renderPlan();
+    renderTop(); window.scrollTo(0,0);
+    try{ history.replaceState(null,"","#"+t); }catch(e){}
+  }
+  function openSheet(id){ openId = id; $("scrim").hidden = false; $("sheet").hidden = false; $("noteInput").value = ""; Q.renderSheet(); $("sheet").scrollTop = 0; }
+  function closeSheet(){ openId = null; $("scrim").hidden = true; $("sheet").hidden = true; }
+
+  // queue.js draws the Dinner and Next order screens and the meal sheet.
+  const Q = window.SBQueue({S,$,esc,fmt,addDays,today,keyOf,dateOf,ICON,SNOW,X,STAR,starsHtml,notesFor,mref,findMeal,save,toast,recipeHtml,status,short,closeSheet,setTab, exitCook:()=>exitCook(), db:()=>db, dbState:()=>dbState, openId:()=>openId});
+
+  // Saves an edited recipe while cooking, keeping finished steps, ticked ingredients, running timers and your place.
+  async function swapRecipe(m, next, msg){
+    const old = m.recipe, os = (old.steps||[]).map(stepText), ns = (next.steps||[]).map(stepText), oi = old.ingredients||[], ni = next.ingredients||[];
+    const at = cookId===m.id ? cookCard() : null;
+    const step = i => { const k = ns.indexOf(os[i]); return k>=0 ? k : os.length===ns.length ? i : -1; };
+    const ticks = [];
+    os.forEach((x,i)=>{ if(checked.has(m.id+":s"+i) && step(i)>=0) ticks.push(m.id+":s"+step(i)); });
+    oi.forEach((x,i)=>{ const k = ni.indexOf(x); if(checked.has(m.id+":i"+i) && k>=0) ticks.push(m.id+":i"+k); });
+    if(!await save(()=>mref(m).update({recipe:next}))) return false;
+    os.forEach((x,i)=>checked.delete(m.id+":s"+i)); oi.forEach((x,i)=>checked.delete(m.id+":i"+i)); ticks.forEach(k=>checked.add(k));
+    timers.forEach(t=>{
+      if(t.meal!==m.id || t.step==null) return;
+      const j = step(t.step);
+      if(j>=0){ t.id = t.id.replace(":s"+t.step+":t", ":s"+j+":t"); t.step = j; }
+      else { t.id = m.id+":c"+Date.now()+"-"+t.step; t.step = null; }
+    });
+    if(at && at.t==="step" && cookId===m.id){ const j = step(at.i); cookIdx = (ni.length?1:0) + (j>=0 ? j : Math.min(at.i, ns.length-1)); }
+    saveTimers(); render();
+    toast(msg || "Recipe updated", msg ? null : ()=>swapRecipe(findMeal(m.id)||m, old, "Recipe put back"));
+    return true;
+  }
+  // ask.js adds the Ask Claude button and panel to cook mode.
+  const Ask = window.SBAsk({S,$,findMeal,notesFor,fsEl,swapRecipe,ensureAudio, cookId:()=>cookId, card:()=>cookCard(), timers:()=>timers, left:t=>tLeft(t), ringing:()=>timers.some(t=>t.alarming)});
+
+  let toastT;
+  let toastUndo = null;
+  function toast(msg, undo){
+    const el = $("toast"); el.textContent = ""; toastUndo = undo || null;
+    const sp = document.createElement("span"); sp.textContent = msg; el.appendChild(sp);
+    if(undo){ const b = document.createElement("button"); b.type = "button"; b.dataset.act = "undo"; b.textContent = "Undo"; el.appendChild(b); }
+    el.hidden = false; clearTimeout(toastT); toastT = setTimeout(()=>{ el.hidden = true; toastUndo = null; }, undo ? 8000 : 2600);
+  }
+
+  async function save(fn, ok){
+    if(!db){ toast("The shared plan isn't available in this view."); return false; }
+    if(readOnly){ toast("You can view this plan but not change it. Ask the owner to share it with you as an Editor."); return false; }
+    const run = async () => { await fn(); if(ok) toast(ok); return true; };
+    try{ return await run(); }
+    catch(e){
+      const c = e && e.code;
+      if(c==="invalid_argument"){ readOnly = true; toast("You can view this plan but not change it. Ask the owner to share it with you as an Editor."); }
+      else if(c==="unavailable"){ await new Promise(r=>setTimeout(r,500+Math.random()*700)); try{ return await run(); }catch(e2){ toast("Couldn't save. Check your connection and try again."); } }
+      else if(c==="quota_exceeded"){ toast("The board's storage is full. Clear out old notes or items, then try again."); }
+      else toast("Couldn't save that change. Try again.");
+      return false;
+    }
+  }
+
+  document.addEventListener("click", e=>{
+    const tb = e.target.closest("[data-tab]"); if(tb){ setTab(tb.dataset.tab); return; }
+    if(e.target.id==="scrim"){ closeSheet(); return; }
+    if(e.target.id==="copyScrim"){ $("copyScrim").hidden = true; $("copySheet").hidden = true; return; }
+    const b = e.target.closest("[data-act]"); if(!b) return;
+    const id = b.dataset.id, act = b.dataset.act;
+    if(act==="open") openSheet(id);
+    else if(act==="close") closeSheet();
+    else if(act==="awake") toggleAwake();
+    else if(act==="fullscreen") toggleFullscreen();
+    else if(act==="copy") copyOrder();
+    else if(act==="closeCopy"){ $("copyScrim").hidden = true; $("copySheet").hidden = true; }
+    else if(act==="undo"){ const fn = toastUndo; toastUndo = null; $("toast").hidden = true; if(fn) fn(); }
+    else if(act==="tick"){ const k = b.dataset.k; if(checked.has(k)) checked.delete(k); else checked.add(k); if(openId) Q.renderSheet(); if(cookId) renderCook(); }
+    else if(act==="cook") openCook(id);
+    else if(act==="cookExit") exitCook();
+    else if(act==="cookNext") cookMove(1);
+    else if(act==="cookPrev") cookMove(-1);
+    else if(act==="cookGo"){ cookIdx = +b.dataset.i; cookIngOpen = false; renderCook(); $("cookBody").scrollTop = 0; }
+    else if(act==="cookIng"){ cookIngOpen = !cookIngOpen; renderCook(); $("cookBody").scrollTop = 0; }
+    else if(act==="cookPresets"){ cookPresetsOpen = !cookPresetsOpen; renderCook(); }
+    else if(["tStart","tPreset","tToggle","tCancel","tStop","tAdd","tJump"].includes(act)) timerAct(act, b.dataset.tid, b);
+    else if(act==="rate"){ const m = findMeal(id); if(!m) return; const v = +b.dataset.v; save(()=>mref(m).update({rating: m.rating===v ? 0 : v}), "Rating saved"); }
+    else if(act==="thaw"){ const m = findMeal(id); if(m) save(()=>mref(m).update({thawDone:true}), "Marked as thawing"); }
+    else if(act==="swapout"){ const m = findMeal(id); if(m) save(()=>mref(m).update({swapOut: !m.swapOut}), m.swapOut ? "Keeping it" : "Marked to replace"); }
+    else if(act==="approve") save(()=>db.doc("plan/current").update({status:"approved", approvedAt:new Date().toISOString()}), "Order approved");
+    else if(act==="ordered") save(async()=>{
+        const inc = (S.dplan && S.dplan.included) || {};
+        for(const g of (inc.grocery||[])) if(S.grocery.find(x=>x.id===g)) await db.doc("grocery/"+g).delete();
+        for(const st of (inc.staples||[])) if(S.staples.find(x=>x.id===st)) await db.doc("staples/"+st).update({status:"have"});
+        await db.doc("plan/current").update({status:"ordered", orderedAt:new Date().toISOString(), statusNote:""});
+      }, "Order marked as placed");
+    else if(act==="delNote") save(()=>db.doc("notes/"+id).delete(), "Note deleted");
+    else if(act==="delGrocery") save(()=>db.doc("grocery/"+id).delete());
+    else if(act==="staple") save(()=>db.doc("staples/"+id).update({status:b.dataset.v}));
+    else if(act==="delFreezer") save(()=>db.doc("freezer/"+id).delete(), "Removed from the freezer list");
+    else if(act==="delIdea") save(()=>db.doc("ideas/"+id).delete());
+    else if(act==="calAllow") allowCalendar();
+    else if(act==="todoTick"){ const x = H.todos.find(t=>t.id===id); if(x) save(()=>db.doc("todos/"+id).update(x.done ? {done:false, doneAt:""} : {done:true, doneAt:nowIso(), doneBy:H.me||""}), x.done ? "Back on the list" : "Done"); }
+    else if(act==="todoDel"){ const x = H.todos.find(t=>t.id===id); if(x) save(()=>db.doc("todos/"+id).delete()).then(ok=>{ if(ok) toast("Deleted", ()=>save(()=>db.collection("todos").add(Object.fromEntries(Object.entries(x).filter(([k])=>k!=="id"))), "Restored")); }); }
+    else if(act==="todoShowDone"){ H.showDone = !H.showDone; renderTodos(); }
+    else if(act==="reorderAsk"){ H.reorderConfirm = true; renderReorder(); }
+    else if(act==="reorderNo"){ H.reorderConfirm = false; renderReorder(); }
+    else if(act==="reorderGo") startReorder();
+    else if(act==="reorderPlaced") save(()=>db.doc("jobs/reorder").update({status:"placed", lastOrderedAt:nowIso(), updatedAt:nowIso(), note:""}), "Marked as ordered");
+    else if(act==="reorderReset") save(()=>db.doc("jobs/reorder").update({status:"idle", note:"", updatedAt:nowIso()}));
+  });
+  document.addEventListener("keydown", e=>{
+    if(cookId){
+      const tag = (e.target && e.target.tagName) || "";
+      if(e.key==="Escape"){ exitCook(); return; }
+      if(tag==="INPUT" || tag==="TEXTAREA") return;
+      if(e.key==="ArrowRight"){ e.preventDefault(); cookMove(1); }
+      else if(e.key==="ArrowLeft"){ e.preventDefault(); cookMove(-1); }
+      return;
+    }
+    if(e.key==="Escape" && openId) closeSheet();
+  });
+
+  document.querySelectorAll(".js-add-grocery").forEach(f=>f.addEventListener("submit", async e=>{
+    e.preventDefault(); const inp = f.querySelector("input"); const text = inp.value.trim(); if(!text) return;
+    if(await save(()=>db.collection("grocery").add({text, at:new Date().toISOString()}), "Added to the next order")) inp.value = "";
+  }));
+  $("noteForm").addEventListener("submit", async e=>{
+    e.preventDefault(); const text = $("noteInput").value.trim(); if(!text || !openId) return;
+    if(await save(()=>db.collection("notes").add({meal:openId, text, at:new Date().toISOString()}), "Note saved")) $("noteInput").value = "";
+  });
+  $("ideaForm").addEventListener("submit", async e=>{
+    e.preventDefault(); const text = $("addIdea").value.trim(); if(!text) return;
+    if(await save(()=>db.collection("ideas").add({text, at:new Date().toISOString()}), "Request saved")) $("addIdea").value = "";
+  });
+  $("freezerForm").addEventListener("submit", async e=>{
+    e.preventDefault(); const name = $("addFreezer").value.trim(); if(!name) return;
+    if(await save(()=>db.collection("freezer").add({name, at:new Date().toISOString()}), "Added to the freezer list")) $("addFreezer").value = "";
+  });
+
+  $("todoForm").addEventListener("submit", async e=>{
+    e.preventDefault(); const text = $("todoText").value.trim(), due = $("todoDue").value || ""; if(!text) return;
+    if(await save(()=>db.collection("todos").add({text, due, by:H.me||"", at:nowIso(), done:false}), "Added to the list")){ $("todoText").value = ""; $("todoDue").value = ""; }
+  });
+  $("evForm").addEventListener("submit", e=>{ e.preventDefault(); addEvent(); });
+
+  const h0 = {shop:"plan",feedback:"plan"}[(location.hash||"").slice(1)] || (location.hash||"").slice(1);
+  setTab(["today","plan","home"].includes(h0) ? h0 : "today");
+  render();
+  if(timers.some(t=>t.alarming)) startAlarm();
+
+  // Re-render at midnight so "tonight" rolls over on a wall display.
+  setInterval(()=>{ const k = today(); if(k!==render.lastDay){ render.lastDay = k; render(); } }, 60000);
+  render.lastDay = today();
+
+  (async ()=>{
+    try{ db = window.claude && window.claude.use ? await window.claude.use("db") : null; }catch(e){ db = null; }
+    if(!db){ dbState = "none"; $("dbNotice").hidden = false; render(); return; }
+    dbState = "ready";
+    try{
+      const user = await window.claude.use("user");
+      userNs = user || null;
+      if(user && user.can){ const w = await user.can("data.write"); if(w===false) readOnly = true; }
+      if(user && user.id){ H.me = await user.id(); }
+    }catch(e){}
+    db.collection("todos").onSnapshot(snap=>{ H.todos = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id})); H.todosLoaded = true; render(); resolveNames(); }, ()=>{ H.todosLoaded = true; render(); });
+    db.collection("calOutbox").onSnapshot(snap=>{ H.outbox = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id})); renderHome(); renderTop(); }, ()=>{});
+    db.doc("jobs/reorder").onSnapshot(s=>{ H.reorder = s.exists ? s.data() : null; H.reorderLoaded = true; renderHome(); renderTop(); }, ()=>{ H.reorderLoaded = true; renderHome(); });
+    db.doc("home/weather").onSnapshot(s=>{ H.wx = s.exists ? s.data() : null; renderHome(); renderTop(); }, ()=>{});
+    db.doc("home/calendar").onSnapshot(s=>{ H.calCache = s.exists ? s.data() : null; renderHome(); renderTop(); }, ()=>{});
+    try{ mcp = await window.claude.use("mcp"); }catch(e){ mcp = null; }
+    if(mcp && CAL) startCalWatch(); else renderHome();
+    setInterval(()=>{ if(mcp && calDay && calDay!==today()) startCalWatch(); }, 60000);
+    ["meals","draft","history","notes","grocery","staples","freezer","ideas"].forEach(c=>{
+      db.collection(c).onSnapshot(snap=>{
+        S[c] = snap.docs.map(d=>Object.assign({}, d.data(), {id:d.id, _col:c})); S.loaded[c] = true; render();
+      }, err=>{ S.loaded[c] = true; render(); });
+    });
+    db.doc("plan/current").onSnapshot(s=>{ S.plan = s.exists ? s.data() : null; render(); }, ()=>{});
+    db.doc("plan/draft").onSnapshot(s=>{ S.dplan = s.exists ? s.data() : null; render(); }, ()=>{});
+  })();
+})();
+</script>
+
+
+</body></html>

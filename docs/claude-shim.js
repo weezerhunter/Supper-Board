@@ -9,51 +9,59 @@
 (function () {
   "use strict";
 
-  var STORE_KEY = "supper-board-demo-v1";
+  var STORE_KEY = "supper-board-demo-v2";
 
   // ---------- dates ----------
   function pad(n) { return String(n).padStart(2, "0"); }
   function keyOf(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
-  function mondayOfThisWeek() {
-    var d = new Date(); d.setHours(0, 0, 0, 0);
-    var dow = (d.getDay() + 6) % 7; // Mon=0
-    d.setDate(d.getDate() - dow);
-    return d;
-  }
-  function dayKey(start, offset) { var d = new Date(start); d.setDate(d.getDate() + offset); return keyOf(d); }
+  function day(offset) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + offset); return d; }
 
   // ---------- seed ----------
   function buildSeed() {
-    var S = window.SUPPER_SEED;
-    var start = mondayOfThisWeek();
-    var todayKey = keyOf(new Date());
-    var docs = {};
+    var S = JSON.parse(JSON.stringify(window.SUPPER_SEED)), docs = {}, now = new Date().toISOString();
     S.meals.forEach(function (m) {
-      var copy = JSON.parse(JSON.stringify(m));
-      var off = copy.day; delete copy.day;
-      copy.date = dayKey(start, off);
-      if (copy.date >= todayKey) { delete copy.rating; }
-      docs["meals/" + copy.id] = copy;
+      if (m.kind === "leftovers") {
+        m.cookedOn = keyOf(day(-m.cookedAgo)); m.useBy = keyOf(day(m.useByIn));
+        delete m.cookedAgo; delete m.useByIn;
+      } else {
+        m.pick = m.pickIn === undefined ? "" : keyOf(day(m.pickIn)); m.useBy = ""; m.addedAt = now;
+        delete m.pickIn;
+      }
+      docs["meals/" + m.id] = m;
     });
-    S.notes.forEach(function (n) { docs["notes/" + n.id] = Object.assign({ at: new Date().toISOString() }, n); });
-    ["grocery", "staples", "freezer", "ideas"].forEach(function (c) {
-      (S[c] || []).forEach(function (x) { docs[c + "/" + x.id] = Object.assign({ at: new Date().toISOString() }, x); });
+    S.draft.forEach(function (m) { docs["draft/" + m.id] = m; });
+    S.history.forEach(function (m) {
+      m.date = keyOf(day(-m.ago)); m.cookedAt = day(-m.ago).toISOString(); delete m.ago;
+      docs["history/" + m.id] = m;
     });
-    var plan = JSON.parse(JSON.stringify(S.plan));
-    plan.start = dayKey(start, 0);
-    plan.end = dayKey(start, 13);
-    docs["plan/current"] = plan;
-    Object.keys(docs).forEach(function (k) { var o = docs[k]; delete o.id; });
-    return { seededFor: keyOf(start), docs: docs };
+    ["notes", "grocery", "staples", "freezer", "ideas"].forEach(function (c) {
+      S[c].forEach(function (x) { x.at = now; docs[c + "/" + x.id] = x; });
+    });
+    S.todos.forEach(function (t) {
+      docs["todos/" + t.id] = { text: t.text, due: t.dueIn === undefined ? "" : keyOf(day(t.dueIn)), by: "u_demo", at: now, done: false };
+    });
+    // The next delivery Sunday, at least two days out.
+    var n = (7 - new Date().getDay()) % 7; if (n < 2) n += 7;
+    var pickup = day(n).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "") + ", afternoon delivery";
+    docs["plan/current"] = Object.assign({ pickup: pickup }, S.plan);
+    docs["plan/draft"] = Object.assign({ pickup: pickup }, S.draftPlan);
+    var w = S.weather;
+    w.updatedAt = now;
+    w.days = w.days.map(function (d, i) { return { date: keyOf(day(i + 1)), text: d[0], hi: d[1], lo: d[2], rain: d[3] }; });
+    docs["home/weather"] = w;
+    docs["home/calendar"] = { updatedAt: now, events: S.calendar.map(function (e) {
+      var k = keyOf(day(e.dayIn));
+      return { id: e.id, title: e.title, location: e.location || "", start: e.time ? k + "T" + e.time + ":00" : k, end: "", allDay: !e.time };
+    }) };
+    Object.keys(docs).forEach(function (k) { delete docs[k].id; });
+    return { seededFor: keyOf(day(0)), docs: docs };
   }
 
+  // Edits last for the day, then the sample kitchen starts fresh.
   function load() {
     try {
-      var raw = localStorage.getItem(STORE_KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && parsed.seededFor === keyOf(mondayOfThisWeek())) return parsed;
-      }
+      var parsed = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (parsed && parsed.seededFor === keyOf(day(0))) return parsed;
     } catch (e) {}
     return buildSeed();
   }
@@ -146,7 +154,8 @@
     isOwner: function () { return Promise.resolve(true); },
     canEdit: function () { return Promise.resolve(true); },
     can: function () { return Promise.resolve(true); },
-    id: function () { return Promise.resolve("u_demo"); }
+    id: function () { return Promise.resolve("u_demo"); },
+    profiles: function () { return Promise.resolve({}); }
   };
 
   window.claude = {
@@ -173,14 +182,5 @@
     });
     bar.appendChild(reset);
     document.body.insertBefore(bar, document.body.firstChild);
-    // On wide screens the board pins its tabs to the top of the page; push
-    // them down by the banner's height so they don't sit on top of it.
-    var style = document.createElement("style");
-    document.head.appendChild(style);
-    function fit() {
-      style.textContent = "@media (min-width:960px){.nav{top:calc(env(safe-area-inset-top,0px) + 44px + " + bar.offsetHeight + "px)!important}}";
-    }
-    fit();
-    window.addEventListener("resize", fit);
   });
 })();

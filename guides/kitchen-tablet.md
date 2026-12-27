@@ -1,6 +1,6 @@
 # Kitchen tablet
 
-The board switches to a three-column kitchen layout on screens **960px wide or more**. A 10-inch tablet in landscape is wide enough; an 8-inch one shows the phone layout.
+The board uses its big kitchen layout on screens **wider than 760px**, so a 10-inch tablet in landscape works well. After three quiet minutes it drifts back to tonight's dinner.
 
 ## What I use
 
@@ -18,7 +18,7 @@ Skip Echo Show and Nest Hub, since they won't run a custom page. Skip e-ink, sin
 ## Fire tablet notes
 
 - **Silk works.** Silk is based on Chromium, the same engine as Chrome. Sign in to Claude with the email code option instead of "Continue with Google."
-- **Full screen without extra apps.** On wide screens the board has a **Full screen** button. It hides Silk's toolbar and asks the screen to stay on. You have to tap it again after the tablet sleeps.
+- **Full screen without extra apps.** On wide screens the board has a **Full screen** button, and cook mode goes full screen by itself. It hides Silk's toolbar and asks the screen to stay on. You have to tap it again after the tablet sleeps.
 - **Kiosk mode.** For a permanent setup, install **Fully Kiosk Browser**:
   1. In Silk, download the Android APK from fully-kiosk.com. Only use the official site.
   2. Open it. When Fire OS blocks the install, turn on **Allow from this source** for Silk, then install.

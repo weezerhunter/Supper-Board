@@ -2,78 +2,69 @@
 
 The board keeps everything in its artifact database: JSON documents grouped into collections. The page, the scheduled tasks, and you (through Claude) all read and write the same documents. Dates are local `YYYY-MM-DD` strings.
 
-## Collections
+## Meals
 
-### `meals`: the live two-week plan
-One document per night.
+### `meals`: what's in your kitchen
+A queue with no dates. Cook them in any order.
 
 | Field | Type | Notes |
 |---|---|---|
-| `date` | string | `2026-10-05` |
-| `kind` | `"cook"` \| `"leftovers"` \| `"flex"` | Drives the colored chip and the "cook night 2 of 3" count |
-| `title` | string | "Chicken fajitas" |
-| `details` | string | One line under the title |
+| `kind` | `"cook"` \| `"leftovers"` | |
+| `title`, `details` | string | "Chicken fajitas" |
+| `taste` | string | One short line on how it tastes. Shown on the card |
+| `main` | string[] | The 3 to 5 main ingredients |
+| `protein` | string | "the chicken thighs (about 1.5 lb)" |
+| `thaw` | string | What to move to the fridge the night before. `""` when nothing is frozen |
+| `thawDone` | bool | Set by the thaw reminder |
+| `useBy` | string | Cook-or-freeze-by date for fresh food. `""` when frozen |
+| `pick` | string | The date someone chose it for, or `""` |
+| `leftovers` | bool | `false` if it makes none |
+| `rating` | 0–5 | |
+| `addedAt` | string | ISO time |
 | `recipe` | object | `{serves, time, oven?, ingredients: [], steps: [], tip}` |
-| `from` | string | Leftover nights only: the id of the cook meal, which links to its recipe |
-| `thaw` | string | Optional. What to move from freezer to fridge **the night before**, e.g. "the chicken breast (about 2 lb)" |
-| `thawDone` | bool | Set when someone taps "Done, it's in the fridge" |
-| `rating` | 0–5 | Set from the stars |
-| `swapOut` | bool | Draft meals only: "Replace this meal" |
 
-### `draft`
-The proposed next plan, in the same shape as `meals`. The Tuesday task writes it, you review it, and it becomes `meals` once it starts.
+Leftovers are `{kind: "leftovers", title, from, cookedOn, useBy}`. The board adds them when you tap Cooked and gives them 3 days.
+
+The plate drawings and card colors are worked out from the title, protein and ingredients, so there are no images to store. Timers are read from the recipe steps ("simmer 15 to 20 minutes").
+
+### `draft`: the next batch
+Same shape as a queue meal, plus `fresh` (`true` = cook within 2 days, `false` = freeze on arrival) and `swapOut` (someone tapped **Swap**).
 
 ### `history`
-Past meals, kept so ratings add up across plans.
+Cooked meals, with `date`, `cookedAt` and `rating`.
 
-### `notes`
-`{meal: <meal id>, text, at}`, for example "try with angel hair next time."
+### `notes`, `ideas`
+`{meal: <meal id>, text, at}` and `{text, at}`.
 
-### `ideas`
-`{text, at}`: requests for the next plan, like "more fish" or "busy week of the 20th."
+## Groceries
 
-### `grocery`
-`{text, at}`: quick additions for the next order.
+- `grocery`: `{text, at}`, quick additions for the next order.
+- `staples`: `{name, group, status, order}`. `status` is `"have"`, `"low"` or `"unknown"`. "Low" goes on the next order; the board asks about "unknown" ones when a new recipe needs them.
+- `freezer`: `{name, forMeal, meal, at}`.
+- `products`: `{item, name, itemId, size, backupName, backupItemId, lastChecked}`. The exact product to buy for each item. Only the Thursday task uses it.
 
-### `staples`
-`{name, group, status, order}`. `status` is `"have"`, `"low"`, or `"unknown"`. "Low" adds the item to the next order.
+### `plan/current`
+`status`, `perOrder` (new meals per order: 2, 3 or 4), `guidelines` (your food rules), `pickup` (delivery day text, "Sun Jan 3, afternoon delivery"), `statusNote`, `ordersSeen`.
 
-### `freezer`
-`{name, forMeal, at}`: what's in the freezer and what it's for.
+### `plan/draft`
+`pickup`, `summary`, `prep`, `groceries: [{section, items: []}]`, `cartItems`, `cartUrl`, `orderText`, `orderDocUrl`, `included: {grocery: [ids], staples: [ids]}`.
 
-### `plan` (two documents)
+## Home tab
 
-**`plan/current`**
-
-| Field | Notes |
-|---|---|
-| `start`, `end` | Range of the live plan |
-| `guidelines` | Household food rules, which the planner reads every time |
-| `status` | `active` → `drafted` → `approved` → `list_ready` → `ordered` |
-| `pickup` | e.g. "Sun Oct 11, afternoon" |
-| `statusNote` | One-line note shown in the banner, e.g. "38 items. Not approved yet." |
-
-**`plan/draft`**
-
-| Field | Notes |
-|---|---|
-| `start`, `end`, `pickup` | The next plan's range and pickup |
-| `summary` | What's new and what's returning |
-| `prep` | "Freeze on arrival: …" |
-| `groceries` | `[{section, items: []}]` |
-| `orderText` | The final paste-ready list, written Thursday |
-| `orderDocUrl` | Link to the Google Doc copy |
-| `included` | `{grocery: [ids], staples: [ids]}`, cleared when you tap "I placed the order" |
+- `todos`: `{text, due, by, at, done, doneAt, doneBy}`
+- `home/weather` and `home/calendar`: written by the [sync task](../automation/4-home-sync-task.md)
+- `calOutbox`: `{title, date, time, by, at, status: "pending"}`, events added on a device that can't reach the calendar
+- `jobs/reorder`: status of the [one-tap reorder](home-screen.md)
 
 ## Status flow
 
 ```mermaid
 stateDiagram-v2
   [*] --> active
-  active --> drafted: Tuesday task writes draft
-  drafted --> approved: you tap Approve
-  drafted --> list_ready: Thursday task (not approved yet)
-  approved --> list_ready: Thursday task builds list
+  active --> drafted: 2 or fewer meals left, Tuesday task suggests more
+  drafted --> approved: you tap Approve order
+  approved --> drafted: you tap Make a change
+  approved --> list_ready: Thursday task builds the list
   list_ready --> ordered: you tap "I placed the order"
-  ordered --> active: next Tuesday, draft becomes the live plan
+  ordered --> active: you tap "Groceries arrived"
 ```
